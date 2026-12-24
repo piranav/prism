@@ -1,0 +1,1168 @@
+{
+ "version": 1,
+ "source": "simulated",
+ "system": {
+  "name": "Research swarm (made-up sample)",
+  "components": [
+   "planner",
+   "researcher",
+   "writer"
+  ],
+  "links": [
+   [
+    "planner",
+    "researcher"
+   ],
+   [
+    "researcher",
+    "writer"
+   ]
+  ]
+ },
+ "conditions": [
+  {
+   "id": "healthy",
+   "label": "Healthy",
+   "component": null,
+   "what_we_did": "Nothing. This is the normal system."
+  },
+  {
+   "id": "planner_drops_step",
+   "label": "Planner drops a step",
+   "component": "planner",
+   "what_we_did": "Removed one step from the plan."
+  },
+  {
+   "id": "research_empty",
+   "label": "Search returns nothing",
+   "component": "researcher",
+   "what_we_did": "Search always returned an empty list."
+  },
+  {
+   "id": "research_stale",
+   "label": "Search returns old pages",
+   "component": "researcher",
+   "what_we_did": "Swapped current pages for outdated ones."
+  },
+  {
+   "id": "handoff_lost",
+   "label": "Handoff lost",
+   "component": "researcher->writer",
+   "what_we_did": "The writer never received the research notes."
+  },
+  {
+   "id": "writer_forgets",
+   "label": "Writer forgets instructions",
+   "component": "writer",
+   "what_we_did": "Removed the user's formatting instructions."
+  },
+  {
+   "id": "writer_ignores_sources",
+   "label": "Writer ignores sources",
+   "component": "writer",
+   "what_we_did": "Hid the source list from the writer."
+  }
+ ],
+ "signals": [
+  {
+   "id": "final_correct",
+   "label": "Final answer is correct",
+   "checks": "The answer contains the expected facts.",
+   "cost": 3
+  },
+  {
+   "id": "plan_complete",
+   "label": "Plan has every step",
+   "checks": "The plan covers each part of the question.",
+   "cost": 1
+  },
+  {
+   "id": "sources_found",
+   "label": "Research found sources",
+   "checks": "At least one source came back.",
+   "cost": 1
+  },
+  {
+   "id": "notes_nonempty",
+   "label": "Research notes are not empty",
+   "checks": "The notes contain text.",
+   "cost": 1
+  },
+  {
+   "id": "cites_source",
+   "label": "Answer cites a source",
+   "checks": "The answer links to a source.",
+   "cost": 1
+  },
+  {
+   "id": "follows_format",
+   "label": "Answer follows the format",
+   "checks": "The answer uses the requested format.",
+   "cost": 1
+  },
+  {
+   "id": "judge_quality",
+   "label": "AI judge likes the answer",
+   "checks": "A model scores the answer 4 or 5.",
+   "cost": 5
+  },
+  {
+   "id": "polite",
+   "label": "Answer is polite",
+   "checks": "No rude wording.",
+   "cost": 1
+  }
+ ],
+ "runs": [
+  {
+   "condition": "healthy",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "select",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "select",
+   "repeat": 1,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "select",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "select",
+   "repeat": 3,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "select",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "healthy",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "planner_drops_step",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": true,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_empty",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": true,
+    "notes_nonempty": true,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "research_stale",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "handoff_lost",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": true,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_forgets",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": false,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "fresh",
+   "repeat": 0,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "fresh",
+   "repeat": 1,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "fresh",
+   "repeat": 2,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": true,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "fresh",
+   "repeat": 3,
+   "fired": {
+    "final_correct": true,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  },
+  {
+   "condition": "writer_ignores_sources",
+   "phase": "fresh",
+   "repeat": 4,
+   "fired": {
+    "final_correct": false,
+    "plan_complete": false,
+    "sources_found": false,
+    "notes_nonempty": false,
+    "cites_source": true,
+    "follows_format": false,
+    "judge_quality": false,
+    "polite": false
+   }
+  }
+ ]
+}

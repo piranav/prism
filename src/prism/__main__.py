@@ -1,0 +1,48 @@
+"""python -m prism check runs.json
+python -m prism report runs.json [-o report.json] [--budget N]"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .report import ContractError, build, check
+
+
+def main():
+    p = argparse.ArgumentParser(prog="prism")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check").add_argument("runs")
+    r = sub.add_parser("report")
+    r.add_argument("runs")
+    r.add_argument("-o", "--out")
+    r.add_argument("--budget", type=float)
+    r.add_argument("--min-gap", type=float, default=0.8)
+    r.add_argument("--missed-weight", type=float, default=3.0)
+    a = p.parse_args()
+    try:
+        data = json.loads(Path(a.runs).read_text(encoding="utf-8"))
+        if a.cmd == "check":
+            check(data)
+            print(f"OK: {len(data['runs'])} runs follow the contract")
+            return
+        rep = build(data, a.budget, a.min_gap, a.missed_weight)
+    except (ContractError, ValueError, OSError) as e:
+        sys.exit(f"Problem: {e}")
+    if a.out:
+        Path(a.out).write_text(json.dumps(rep, indent=2), encoding="utf-8")
+    names = {x["id"]: x["label"] for x in rep["conditions"] + rep["signals"]}
+    if rep["source"] == "simulated":
+        print("SIMULATED DATA - not a real result\n")
+    print(rep["summary"]["headline"])
+    for title, status in (("Confused", "confused"), ("Shaky", "shaky")):
+        rows = [x for x in rep["pairs"] if x["status"] == status]
+        if rows:
+            print(f"\n{title}:")
+        for x in rows:
+            print(f"- {names[x['a']]} / {names[x['b']]}\n    {x['why']}")
+    print("\nTests:")
+    for t in rep["tests"]:
+        print(f"- [{t['decision']}] {names[t['id']]}\n    {t['why']}")
+
+
+main()
