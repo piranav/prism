@@ -18,6 +18,10 @@ export function AnswerSection({ report, onJumpToStatus }: AnswerSectionProps) {
         <span className="section-meta">{system.name}</span>
       </div>
 
+      <p className="answer-intro">
+        We broke an AI system on purpose to see whether its tests could tell what went wrong.
+      </p>
+
       <h1 id="heading-answer" className="answer-headline">
         {summary.headline}
       </h1>

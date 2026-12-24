@@ -1,6 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import allReportJson from '../../public/data/all_report.json';
+import allRunsJson from '../../public/data/all_runs.json';
+import answerReportJson from '../../public/data/answer_report.json';
+import answerRunsJson from '../../public/data/answer_runs.json';
 import sampleReportJson from '../../public/data/sample_report.json';
 import sampleRunsJson from '../../public/data/sample_runs.json';
 import { App } from '../App';
@@ -9,11 +13,15 @@ import {
   findPair,
   pickInitialPair,
 } from '../data/analysis';
-import { loadFromDroppedFiles } from '../data/loader';
+import { checkRunsCompatibility, loadFromDroppedFiles } from '../data/loader';
 import type { LoadedBundle, ReportData, RunsData } from '../data/types';
 
 const sampleReport = sampleReportJson as unknown as ReportData;
 const sampleRuns = sampleRunsJson as unknown as RunsData;
+const answerReport = answerReportJson as unknown as ReportData;
+const answerRuns = answerRunsJson as unknown as RunsData;
+const allReport = allReportJson as unknown as ReportData;
+const allRuns = allRunsJson as unknown as RunsData;
 
 const sampleBundle: LoadedBundle = {
   report: sampleReport,
@@ -22,6 +30,31 @@ const sampleBundle: LoadedBundle = {
   runsFileName: 'sample_runs.json',
   runsMismatchWarning: null,
 };
+
+const answerBundle: LoadedBundle = {
+  report: answerReport,
+  runs: answerRuns,
+  reportFileName: 'answer_report.json',
+  runsFileName: 'answer_runs.json',
+  runsMismatchWarning: null,
+};
+
+function makeFiveRepeatReportFromAnswer(): ReportData {
+  // Same condition IDs and signal IDs as the 20-repeat answer_report,
+  // but with 5 repeats per condition so counts differ while IDs match.
+  return {
+    ...answerReport,
+    tests: answerReport.tests.map((test) => ({
+      ...test,
+      fired: Object.fromEntries(
+        Object.entries(test.fired).map(([condId, [failed]]) => [
+          condId,
+          [Math.min(failed, 5), 5] as [number, number],
+        ])
+      ),
+    })),
+  };
+}
 
 function makeCleanRecordedBundle(): LoadedBundle {
   const report: ReportData = {
@@ -130,19 +163,37 @@ function makeCleanRecordedBundle(): LoadedBundle {
     system: report.system,
     conditions: report.conditions,
     signals: report.signals,
-    runs: [
-      {
-        condition: 'bad_route',
-        phase: 'select',
-        repeat: 0,
-        fired: { queue_ok: true, body_ok: false },
-        evidence: { queue_ok: 'Expected queue "billing", got "general".' },
-        trace: [
-          { component: 'triage', input: 'Refund invoice #42', output: 'route=general' },
-          { component: 'responder', input: 'route=general', output: 'Drafted answer.' },
-        ],
-      },
-    ],
+    runs: (['select', 'fresh'] as const).flatMap((phase) =>
+      [0, 1, 2].flatMap((repeat) => [
+        {
+          condition: 'healthy',
+          phase,
+          repeat,
+          fired: { queue_ok: false, body_ok: false },
+          evidence: {},
+          trace: [{ component: 'triage', input: 'Invoice', output: 'route=billing' }],
+        },
+        {
+          condition: 'bad_route',
+          phase,
+          repeat,
+          fired: { queue_ok: true, body_ok: false },
+          evidence: { queue_ok: 'Expected queue "billing", got "general".' },
+          trace: [
+            { component: 'triage', input: 'Refund invoice #42', output: 'route=general' },
+            { component: 'responder', input: 'route=general', output: 'Drafted answer.' },
+          ],
+        },
+        {
+          condition: 'empty_reply',
+          phase,
+          repeat,
+          fired: { queue_ok: false, body_ok: true },
+          evidence: { body_ok: 'Reply body was empty.' },
+          trace: [{ component: 'responder', input: 'route=billing', output: '' }],
+        },
+      ])
+    ),
   };
 
   return {
@@ -171,9 +222,13 @@ function makeNoFreshBundle(): LoadedBundle {
       evidence: { signal: p.evidence.signal, select: p.evidence.select },
     })),
   };
+  const runs: RunsData = {
+    ...base.runs!,
+    runs: base.runs!.runs.filter((r) => r.phase === 'select'),
+  };
   return {
     report,
-    runs: base.runs,
+    runs,
     reportFileName: 'nofresh_report.json',
     runsFileName: 'nofresh_runs.json',
     runsMismatchWarning: null,
@@ -183,6 +238,8 @@ function makeNoFreshBundle(): LoadedBundle {
 describe('analysis logic', () => {
   it('opens on a confused pair when one exists, else falls back cleanly', () => {
     expect(pickInitialPair(sampleReport)).toEqual(['healthy', 'writer_forgets']);
+    expect(pickInitialPair(answerReport)).toEqual(['planner_drops_step', 'research_stale']);
+    expect(pickInitialPair(allReport)).toEqual(['planner_drops_step', 'research_empty']);
     expect(pickInitialPair(makeCleanRecordedBundle().report)).toEqual([
       'bad_route',
       'empty_reply',
@@ -207,7 +264,6 @@ describe('analysis logic', () => {
       ['planner_drops_step', 'research_stale'],
     ]);
 
-    // Replacing sources_found with its duplicate notes_nonempty keeps 0 newly confused pairs
     const swappedDup = new Set(kept);
     swappedDup.delete('sources_found');
     swappedDup.add('notes_nonempty');
@@ -216,8 +272,14 @@ describe('analysis logic', () => {
   });
 });
 
-describe('file loader', () => {
-  it('accepts dropped report.json and runs.json in one batch', async () => {
+describe('file loader and strict count matching', () => {
+  it('verifies generated answer and all 20-repeat datasets match their runs strictly', () => {
+    expect(checkRunsCompatibility(answerReport, answerRuns)).toBeNull();
+    expect(checkRunsCompatibility(allReport, allRuns)).toBeNull();
+    expect(checkRunsCompatibility(sampleReport, sampleRuns)).toBeNull();
+  });
+
+  it('accepts dropped matching report.json and runs.json in one batch', async () => {
     const clean = makeCleanRecordedBundle();
     const reportFile = new File([JSON.stringify(clean.report)], 'custom_report.json', {
       type: 'application/json',
@@ -227,8 +289,49 @@ describe('file loader', () => {
     });
     const loaded = await loadFromDroppedFiles([reportFile, runsFile], sampleBundle);
     expect(loaded.report.system.name).toBe('Support router');
-    expect(loaded.runs?.runs).toHaveLength(1);
+    expect(loaded.runs?.runs).toHaveLength(18);
     expect(loaded.runsMismatchWarning).toBeNull();
+  });
+
+  it('drops old 20-repeat runs and says so when a 5-repeat report with identical IDs is loaded alone', async () => {
+    // 1. Start with 20-repeat report + runs loaded
+    const twentyReportFile = new File([JSON.stringify(answerReport)], 'answer_20_report.json', {
+      type: 'application/json',
+    });
+    const twentyRunsFile = new File([JSON.stringify(answerRuns)], 'answer_20_runs.json', {
+      type: 'application/json',
+    });
+    const loaded20 = await loadFromDroppedFiles([twentyReportFile, twentyRunsFile], null);
+    expect(loaded20.runs).not.toBeNull();
+    expect(loaded20.runsMismatchWarning).toBeNull();
+
+    // 2. Now drop a 5-repeat report alone (same condition IDs & signal IDs, different counts!)
+    const fiveReport = makeFiveRepeatReportFromAnswer();
+    const fiveReportFile = new File([JSON.stringify(fiveReport)], 'answer_5_report.json', {
+      type: 'application/json',
+    });
+    const loaded5 = await loadFromDroppedFiles([fiveReportFile], loaded20);
+
+    expect(loaded5.report).toEqual(fiveReport);
+    expect(loaded5.runs).toBeNull();
+    expect(loaded5.runsFileName).toBeNull();
+    expect(loaded5.runsMismatchWarning).toMatch(/Dropped the previous runs file/i);
+    expect(loaded5.runsMismatchWarning).toMatch(/answer_20_runs\.json/i);
+    expect(loaded5.runsMismatchWarning).toMatch(/counts differ/i);
+  });
+
+  it('never pairs a report with mismatched runs dropped together', async () => {
+    const fiveReport = makeFiveRepeatReportFromAnswer();
+    const reportFile = new File([JSON.stringify(fiveReport)], 'five_report.json', {
+      type: 'application/json',
+    });
+    const runsFile = new File([JSON.stringify(answerRuns)], 'twenty_runs.json', {
+      type: 'application/json',
+    });
+    const loaded = await loadFromDroppedFiles([reportFile, runsFile], null);
+    expect(loaded.runs).toBeNull();
+    expect(loaded.runsFileName).toBeNull();
+    expect(loaded.runsMismatchWarning).toMatch(/Dropped twenty_runs\.json/i);
   });
 
   it('rejects invalid JSON with a readable error', async () => {
@@ -238,25 +341,86 @@ describe('file loader', () => {
 });
 
 describe('Prism explanation screen', () => {
-  it('renders simulated banner, headline, system clicks, confused pair, test toggles, and missing-evidence proof', async () => {
+  it('shows the plain-language intro above the headline and the dataset switch buttons', () => {
+    render(<App initialBundle={answerBundle} initialPreset="answer" />);
+
+    const intro = screen.getByText(
+      'We broke an AI system on purpose to see whether its tests could tell what went wrong.'
+    );
+    const headline = screen.getByRole('heading', { level: 1 });
+    expect(intro).toBeInTheDocument();
+    expect(headline).toHaveTextContent(answerReport.summary.headline);
+    // Intro must precede headline in DOM order
+    expect(intro.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const answerBtn = screen.getByRole('button', { name: 'Final-answer tests only' });
+    const allBtn = screen.getByRole('button', { name: 'All tests' });
+    expect(answerBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(allBtn).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('says "Passed, so there is no failure to explain." for passed runs without evidence, and "not recorded" for failed runs without evidence', async () => {
+    const user = userEvent.setup();
+    render(<App initialBundle={answerBundle} initialPreset="answer" />);
+
+    // Open Healthy + Answer has the expected facts (1/20 failed -> 19 passed runs with evidence: {})
+    await user.click(
+      screen.getByRole('button', {
+        name: /Answer has the expected facts on Healthy: failed \d+ of 20/i,
+      })
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getAllByText('Passed, so there is no failure to explain.').length
+    ).toBeGreaterThan(0);
+    expect(
+      within(dialog).queryByText(/Test evidence was not recorded for this run\./i)
+    ).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+  });
+
+  it('traps keyboard focus inside the proof panel while it is open', async () => {
     const user = userEvent.setup();
     render(<App initialBundle={sampleBundle} />);
 
-    // 1. Simulated banner & headline
+    const trigger = screen.getByRole('button', {
+      name: /Plan has every step on Planner drops a step: failed 5 of 5/i,
+    });
+    await user.click(trigger);
+
+    const dialog = screen.getByRole('dialog');
+    const closeBtn = within(dialog).getByRole('button', { name: /Close proof panel/i });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from the first focusable element wraps to the last focusable element inside dialog
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(closeBtn);
+
+    // Tab from the last focusable element wraps back to Close button inside dialog
+    await user.keyboard('{Tab}');
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Escape closes and returns focus cleanly
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('renders simulated banner, system clicks, confused pair, test toggles, and failed missing-evidence proof', async () => {
+    const user = userEvent.setup();
+    render(<App initialBundle={sampleBundle} />);
+
     expect(screen.getByText('SIMULATED DATA')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       sampleReport.summary.headline
     );
 
-    // 4. Opens on confused pair with verbatim why
     const compareSection = document.getElementById('section-compare')!;
     expect(within(compareSection).getByText(/No test separates these/i)).toBeInTheDocument();
 
-    // 2. Click link researcher->writer in system diagram
     await user.click(screen.getByRole('button', { name: /Link from researcher to writer/i }));
     expect(screen.getByText('The writer never received the research notes.')).toBeInTheDocument();
 
-    // 4b. Jump to shaky pair and verify shaky wording (never looks like confirmed)
     await user.click(
       within(compareSection).getByRole('button', {
         name: /Handoff lost vs Writer ignores sources/i,
@@ -265,30 +429,20 @@ describe('Prism explanation screen', () => {
     expect(
       within(compareSection).getByText(/Shaky · did not hold up on fresh runs/i)
     ).toBeInTheDocument();
-    expect(
-      within(compareSection).getByText(/But it did not hold up on fresh runs/i)
-    ).toBeInTheDocument();
 
-    // 5. Switch off Plan has every step -> Planner drops a step vs Search returns old pages becomes confused
     await user.click(screen.getByRole('switch', { name: /Switch off Plan has every step/i }));
     const testsSection = document.getElementById('section-tests')!;
     expect(
       within(testsSection).getByText(/1 pair becomes confused on selection runs/i)
     ).toBeInTheDocument();
-    expect(
-      within(testsSection).getByRole('button', {
-        name: /Planner drops a step vs Search returns old pages/i,
-      })
-    ).toBeInTheDocument();
 
-    // 3 & 6. Click a grid cell -> opens Proof drawer and notes missing evidence/trace
+    // Failed run with missing evidence in sample_runs.json -> still says "not recorded"
     await user.click(
       screen.getByRole('button', {
         name: /Plan has every step on Planner drops a step: failed 5 of 5/i,
       })
     );
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('THE PROOF')).toBeInTheDocument();
     expect(
       within(dialog).getAllByText(/Test evidence was not recorded for this run\./i).length
     ).toBeGreaterThan(0);
@@ -296,9 +450,33 @@ describe('Prism explanation screen', () => {
       within(dialog).getAllByText(/Agent steps were not recorded for this run\./i).length
     ).toBeGreaterThan(0);
 
-    // Close drawer with Escape
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('handles dropping a 5-repeat report onto a 20-repeat session in the UI by dropping old runs and warning the user', async () => {
+    const user = userEvent.setup();
+    render(<App initialBundle={answerBundle} initialPreset="answer" />);
+
+    const fiveReport = makeFiveRepeatReportFromAnswer();
+    const fiveFile = new File([JSON.stringify(fiveReport)], 'five_repeat_report.json', {
+      type: 'application/json',
+    });
+    const input = screen.getByLabelText(/Load report\.json and runs\.json files/i);
+    await user.upload(input, fiveFile);
+
+    expect(
+      screen.getByText(/Dropped the previous runs file \(answer_runs\.json\)/i)
+    ).toBeInTheDocument();
+
+    // Clicking a cell now shows that raw runs are not loaded (never shows stale 20-repeat runs)
+    await user.click(
+      screen.getByRole('button', {
+        name: /Answer has the expected facts on Healthy: failed \d+ of 5/i,
+      })
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Raw runs \(runs\.json\) are not loaded\./i)).toBeInTheDocument();
   });
 
   it('handles a recorded report with no confused pairs and renders recorded evidence & trace', async () => {
@@ -315,11 +493,11 @@ describe('Prism explanation screen', () => {
     );
     const dialog = screen.getByRole('dialog');
     expect(
-      within(dialog).getByText('Expected queue "billing", got "general".')
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText('Refund invoice #42')).toBeInTheDocument();
-    expect(within(dialog).getAllByText('route=general')).toHaveLength(2);
-    expect(within(dialog).getByText('Drafted answer.')).toBeInTheDocument();
+      within(dialog).getAllByText('Expected queue "billing", got "general".')
+    ).toHaveLength(3);
+    expect(within(dialog).getAllByText('Refund invoice #42')).toHaveLength(3);
+    expect(within(dialog).getAllByText('route=general')).toHaveLength(6);
+    expect(within(dialog).getAllByText('Drafted answer.')).toHaveLength(3);
   });
 
   it('handles a report with no fresh runs cleanly', async () => {

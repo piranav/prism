@@ -28,6 +28,30 @@ function formatUnknownValue(val: unknown): string {
   }
 }
 
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const selector = [
+    'a[href]',
+    'button:not([disabled])',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    'summary',
+    '[tabindex]:not([tabindex="-1"])',
+  ].join(', ');
+
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+    // Skip elements hidden inside a closed <details> (except the <summary> itself)
+    const closedDetails = el.closest('details:not([open])');
+    if (closedDetails) {
+      const summary = el.closest('summary');
+      if (!summary || summary.parentElement !== closedDetails) {
+        return false;
+      }
+    }
+    return el.getAttribute('aria-hidden') !== 'true';
+  });
+}
+
 export function ProofDrawer({
   target,
   report,
@@ -37,6 +61,7 @@ export function ProofDrawer({
   onChangeTarget,
   onRequestLoadFiles,
 }: ProofDrawerProps) {
+  const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [phaseOverride, setPhaseOverride] = useState<{
     target: ProofTarget;
@@ -56,8 +81,10 @@ export function ProofDrawer({
     }
   };
 
+  const isOpen = target !== null;
+
   useEffect(() => {
-    if (!target) return;
+    if (!isOpen) return;
     const prevFocus = document.activeElement as HTMLElement | null;
     closeBtnRef.current?.focus();
 
@@ -65,14 +92,50 @@ export function ProofDrawer({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusables = getFocusableElements(drawerRef.current);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          drawerRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !drawerRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!active || active === last || !drawerRef.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+      if (e.target instanceof Node && !drawer.contains(e.target)) {
+        const focusables = getFocusableElements(drawer);
+        (focusables[0] ?? drawer).focus();
+      }
+    };
+
     window.addEventListener('keydown', handleKey);
+    document.addEventListener('focusin', handleFocusIn);
     return () => {
       window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('focusin', handleFocusIn);
       prevFocus?.focus?.();
     };
-  }, [target, onClose]);
+  }, [isOpen, onClose]);
 
   const conditionMap = useMemo(() => getConditionMap(report), [report]);
   const signalMap = useMemo(() => getSignalMap(report), [report]);
@@ -103,6 +166,8 @@ export function ProofDrawer({
   return (
     <div className="drawer-backdrop" role="presentation" onClick={onClose}>
       <aside
+        ref={drawerRef}
+        tabIndex={-1}
         className="proof-drawer"
         role="dialog"
         aria-modal="true"
@@ -283,9 +348,13 @@ export function ProofDrawer({
                           <div className="run-block__label">Test evidence</div>
                           {hasEvidence ? (
                             <pre className="run-code">{formatUnknownValue(rawEvidence)}</pre>
-                          ) : (
+                          ) : fired ? (
                             <p className="not-recorded">
                               Test evidence was not recorded for this run.
+                            </p>
+                          ) : (
+                            <p className="not-recorded">
+                              Passed, so there is no failure to explain.
                             </p>
                           )}
                         </div>

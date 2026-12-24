@@ -11,9 +11,12 @@ import {
   pickInitialPair,
 } from './data/analysis';
 import {
+  DATASET_PRESETS,
   LoadError,
   loadDefaultBundle,
   loadFromDroppedFiles,
+  loadPresetBundle,
+  type DatasetPresetId,
 } from './data/loader';
 import type { LoadedBundle, ProofTarget, ReportData } from './data/types';
 
@@ -30,11 +33,16 @@ function scrollToSection(id: string) {
 
 interface AppProps {
   initialBundle?: LoadedBundle;
+  initialPreset?: DatasetPresetId | null;
 }
 
-export function App({ initialBundle }: AppProps) {
+export function App({ initialBundle, initialPreset = null }: AppProps) {
   const [bundle, setBundle] = useState<LoadedBundle | null>(initialBundle ?? null);
+  const [activePreset, setActivePreset] = useState<DatasetPresetId | null>(
+    initialBundle ? initialPreset : 'answer'
+  );
   const [loading, setLoading] = useState(!initialBundle);
+  const [switchingPreset, setSwitchingPreset] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -49,6 +57,7 @@ export function App({ initialBundle }: AppProps) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepthRef = useRef(0);
+  const loadSeqRef = useRef(0);
 
   const applyBundle = useCallback((next: LoadedBundle, reportChanged: boolean) => {
     setBundle(next);
@@ -64,23 +73,46 @@ export function App({ initialBundle }: AppProps) {
   useEffect(() => {
     if (initialBundle) return;
     let cancelled = false;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     loadDefaultBundle()
-      .then((loaded) => {
-        if (cancelled) return;
+      .then(({ bundle: loaded, presetId }) => {
+        if (cancelled || seq !== loadSeqRef.current) return;
+        setActivePreset(presetId);
         applyBundle(loaded, true);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        if (cancelled || seq !== loadSeqRef.current) return;
         setLoadError(err instanceof Error ? err.message : 'Failed to load default report.');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && seq === loadSeqRef.current) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [initialBundle, applyBundle]);
+
+  const handleSelectPreset = useCallback(
+    async (presetId: DatasetPresetId) => {
+      if (presetId === activePreset && bundle) return;
+      const seq = ++loadSeqRef.current;
+      setSwitchingPreset(true);
+      setLoadError(null);
+      try {
+        const loaded = await loadPresetBundle(presetId);
+        if (seq !== loadSeqRef.current) return;
+        setActivePreset(presetId);
+        applyBundle(loaded, true);
+      } catch (err: unknown) {
+        if (seq !== loadSeqRef.current) return;
+        setLoadError(err instanceof Error ? err.message : 'Could not load the selected dataset.');
+      } finally {
+        if (seq === loadSeqRef.current) setSwitchingPreset(false);
+      }
+    },
+    [activePreset, bundle, applyBundle]
+  );
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -88,6 +120,7 @@ export function App({ initialBundle }: AppProps) {
         const prevReport = bundle?.report ?? null;
         const next = await loadFromDroppedFiles(files, bundle);
         const reportChanged = next.report !== prevReport;
+        setActivePreset(null);
         applyBundle(next, reportChanged);
       } catch (err: unknown) {
         if (err instanceof LoadError || err instanceof Error) {
@@ -294,6 +327,33 @@ export function App({ initialBundle }: AppProps) {
       </header>
 
       <main id="main-content" className="container main-content">
+        <div className="dataset-bar" role="region" aria-label="Test suite switcher">
+          <span className="dataset-bar__label mono">TEST SUITE</span>
+          <div className="segmented-control" role="group" aria-label="Choose built-in dataset">
+            {DATASET_PRESETS.map((preset) => {
+              const isSelected = activePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`segmented-btn ${isSelected ? 'segmented-btn--active' : ''}`}
+                  aria-pressed={isSelected}
+                  disabled={switchingPreset}
+                  onClick={() => void handleSelectPreset(preset.id)}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          {switchingPreset && <span className="dataset-bar__status mono">Loading…</span>}
+          {activePreset === null && bundle && (
+            <span className="dataset-bar__status mono">
+              Custom file: {bundle.reportFileName}
+            </span>
+          )}
+        </div>
+
         {loadError && (
           <div className="callout callout--danger" role="alert">
             <span className="callout__icon" aria-hidden="true">⊘</span>
