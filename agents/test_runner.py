@@ -11,7 +11,7 @@ import pytest
 
 from prism.report import check
 
-from . import models, run
+from . import answer_only, models, run
 from .breaks import CONDITIONS
 from .checkpoint import open_checkpoint
 from .models import MalformedReply, ProviderError, fake_model
@@ -126,7 +126,9 @@ def test_offline_runs_have_complete_evidence_and_pass_contract(tmp_path, monkeyp
     monkeypatch.setattr(models, "urlopen", unexpected_network)
     path = tmp_path / "runs.json"
     assert run.main(["--source", "fake", "--repeats", "5", "--out", str(path)]) == 0
-    assert "70 simulated runs" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "70 simulated runs" in output
+    assert "Total tokens reported: 0 input, 0 output" in output
 
     data = json.loads(path.read_text())
     check(data)
@@ -150,9 +152,27 @@ def test_answer_group_contains_only_the_four_answer_checks(tmp_path):
     assert all(set(row["fired"]) == expected for row in data["runs"])
 
 
+def test_answer_only_command_projects_existing_runs_without_models(tmp_path, monkeypatch):
+    original = run.collect(20, fake_model, "simulated")
+    expected = run.collect(20, fake_model, "simulated", "answer")
+    source, dest = tmp_path / "all.json", tmp_path / "answer.json"
+    source.write_text(json.dumps(original), encoding="utf-8")
+
+    def unexpected_model(*args):
+        pytest.fail("The projection attempted to run a model")
+
+    monkeypatch.setattr(run, "fake_model", unexpected_model)
+    monkeypatch.setattr(run, "openai_model", unexpected_model)
+    assert answer_only.main([str(source), "--out", str(dest)]) == 0
+    projected = json.loads(dest.read_text(encoding="utf-8"))
+    check(projected)
+    assert projected == expected
+    assert json.loads(source.read_text(encoding="utf-8")) == original
+
+
 @pytest.mark.parametrize("cap", [[], ["--max-calls", "41"]])
 def test_openai_requires_enough_calls_before_provider_setup(monkeypatch, capsys, cap):
-    def unexpected_provider(seed):
+    def unexpected_provider(*args):
         pytest.fail("OpenAI was set up before the call limit was checked")
 
     monkeypatch.setattr(run, "openai_model", unexpected_provider)
@@ -176,7 +196,7 @@ def test_provider_error_stops_work_and_preserves_previous_runs(tmp_path, monkeyp
             raise ProviderError("Test provider failed.")
         return planner(component, payload)
 
-    def setup_provider(seed):
+    def setup_provider(seed, settings, prompts, record_usage):
         assert "Planned OpenAI calls: 42" in capsys.readouterr().out
         return failing_provider
 
@@ -188,7 +208,9 @@ def test_provider_error_stops_work_and_preserves_previous_runs(tmp_path, monkeyp
     assert run.main(["--source", "openai", "--repeats", "1", "--max-calls", "42",
                      "--out", str(path)]) == 1
     assert calls == ["planner", "researcher"]
-    assert "Test provider failed." in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert "Test provider failed." in captured.err
+    assert "usage unavailable for 2 reserved calls" in captured.out
     assert path.read_text() == "previous results"
     records = checkpoint_records(path)
     assert records[1:] == [{"call": True}, {"call": True}]
@@ -204,11 +226,12 @@ def test_retry_counts_toward_cap_and_resume_skips_finished_runs(tmp_path, monkey
     args = ["--source", "openai", "--repeats", "1", "--out", str(path)]
     calls = []
 
-    def setup_provider(seed):
+    def setup_provider(seed, settings, prompts, record_usage):
         model = fake_model(seed)
 
         def provider(stage, payload):
             calls.append((seed, stage, deepcopy(payload)))
+            record_usage(11, 5)
             if len(calls) == 1:
                 raise MalformedReply("Test malformed reply.")
             return model(stage, payload)
@@ -217,7 +240,9 @@ def test_retry_counts_toward_cap_and_resume_skips_finished_runs(tmp_path, monkey
 
     monkeypatch.setattr(run, "openai_model", setup_provider)
     assert run.main([*args, "--max-calls", "42"]) == 1
-    assert "Reached --max-calls (42), including retries." in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert "Reached --max-calls (42), including retries." in captured.err
+    assert "Total tokens reported: 462 input, 210 output" in captured.out
     assert len(calls) == 42
     assert calls[0] == calls[1]
     assert not path.exists()
@@ -235,6 +260,7 @@ def test_retry_counts_toward_cap_and_resume_skips_finished_runs(tmp_path, monkey
     assert len(calls) == 42
 
     assert run.main([*args, "--resume", "--max-calls", "45"]) == 0
+    assert "Total tokens reported: 495 input, 225 output" in capsys.readouterr().out
     assert [stage for _, stage, _ in calls[42:]] == list(COMPONENTS)
     data = json.loads(path.read_text())
     check(data)
@@ -243,13 +269,42 @@ def test_retry_counts_toward_cap_and_resume_skips_finished_runs(tmp_path, monkey
     assert sum("call" in record for record in checkpoint_records(path)) == 45
 
 
+@pytest.mark.parametrize("change", ["model", "prompt"])
+def test_resume_rejects_a_different_model_or_prompt(tmp_path, monkeypatch, capsys, change):
+    path = tmp_path / "runs.json"
+    args = ["--source", "openai", "--repeats", "1", "--out", str(path), "--max-calls", "50"]
+    calls = []
+
+    def setup_provider(seed, settings, prompts, record_usage):
+        def provider(stage, payload):
+            calls.append((settings["model"], prompts[stage]))
+            raise ProviderError("Test provider stopped.")
+        return provider
+
+    monkeypatch.setattr(run, "openai_model", setup_provider)
+    assert run.main(args) == 1
+    capsys.readouterr()
+    saved = checkpoint_records(path)[0]["configuration"]
+    assert saved["model"] == "gpt-6-luna"
+    assert saved["prompts"] == models.PROMPTS
+
+    if change == "model":
+        args += ["--model", "gpt-4o-mini"]
+    else:
+        monkeypatch.setattr(run, "PROMPTS", {**models.PROMPTS, "planner": "Different JSON instructions."})
+
+    assert run.main([*args, "--resume"]) == 1
+    assert "checkpoint does not match" in capsys.readouterr().err
+    assert calls == [("gpt-6-luna", models.PROMPTS["planner"])]
+
+
 def test_two_malformed_replies_stop_without_a_completed_run(tmp_path, monkeypatch, capsys):
     path = tmp_path / "runs.json"
 
     def provider(stage, payload):
         raise MalformedReply("Test malformed reply.")
 
-    monkeypatch.setattr(run, "openai_model", lambda seed: provider)
+    monkeypatch.setattr(run, "openai_model", lambda *args: provider)
     assert run.main(["--source", "openai", "--repeats", "1", "--max-calls", "50",
                      "--out", str(path)]) == 1
     assert "Test malformed reply." in capsys.readouterr().err
@@ -286,23 +341,39 @@ def test_openai_transport_error_is_a_provider_error(monkeypatch):
 
     monkeypatch.setattr(models, "urlopen", disconnected)
     with pytest.raises(ProviderError, match="OpenAI failed at planner"):
-        models.openai_model(0)("planner", {"question": "What is the opening time?"})
+        openai_provider()("planner", {"question": "What is the opening time?"})
 
 
-def test_openai_sends_the_run_seed_and_returns_validated_output(monkeypatch):
+def openai_provider(seed=0, model_name=models.DEFAULT_OPENAI_MODEL, record_usage=lambda *_: None):
+    return models.openai_model(seed, models.openai_settings(model_name), models.PROMPTS, record_usage)
+
+
+@pytest.mark.parametrize("model_name", ["gpt-6-luna", "gpt-4o-mini"])
+def test_openai_uses_model_specific_settings_and_reports_usage(monkeypatch, model_name):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     expected = {"steps": ["opening time"]}
+    receipts = []
 
     def respond(request, *, timeout):
         body = json.loads(request.data)
-        assert body["seed"] == 5
+        assert body["model"] == model_name
+        assert body["max_completion_tokens"] == 512
+        if model_name == "gpt-6-luna":
+            assert body["reasoning_effort"] == "none"
+            assert "seed" not in body
+        else:
+            assert body["seed"] == 5
+            assert "reasoning_effort" not in body
         assert json.loads(body["messages"][-1]["content"]) == {"question": "What is the opening time?"}
         return StringIO(json.dumps({
             "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(expected)}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 7},
         }))
 
     monkeypatch.setattr(models, "urlopen", respond)
-    assert models.openai_model(5)("planner", {"question": "What is the opening time?"}) == expected
+    model = openai_provider(5, model_name, lambda *counts: receipts.append(counts))
+    assert model("planner", {"question": "What is the opening time?"}) == expected
+    assert receipts == [(12, 7)]
 
 
 @pytest.mark.parametrize(("reason", "content"), [
@@ -312,12 +383,16 @@ def test_openai_sends_the_run_seed_and_returns_validated_output(monkeypatch):
 ])
 def test_openai_classifies_invalid_json_shape_and_truncation_as_malformed(monkeypatch, reason, content):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    receipts = []
 
     def respond(request, *, timeout):
         return StringIO(json.dumps({
             "choices": [{"finish_reason": reason, "message": {"content": content}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 7},
         }))
 
     monkeypatch.setattr(models, "urlopen", respond)
     with pytest.raises(MalformedReply, match="malformed planner reply"):
-        models.openai_model(0)("planner", {"question": "What is the opening time?"})
+        model = openai_provider(record_usage=lambda *counts: receipts.append(counts))
+        model("planner", {"question": "What is the opening time?"})
+    assert receipts == [(12, 7)]

@@ -9,6 +9,8 @@ from .swarm import COMPONENTS
 
 
 FAKE_SLIP_RATE = 0.05
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+
 
 class ProviderError(RuntimeError):
     pass
@@ -94,21 +96,35 @@ def validate(stage, result):
     raise ValueError(f"Invalid result for {stage}")
 
 
-def openai_model(seed):
+def openai_settings(model_name):
+    settings = {
+        "model": model_name,
+        "response_format": {"type": "json_object"},
+        "max_completion_tokens": 512,
+    }
+    # These legacy chat models do not have a reasoning step.
+    if not model_name.startswith(("gpt-4o", "gpt-4.1")):
+        settings["reasoning_effort"] = "none"
+    return settings
+
+
+def openai_model(seed, settings, prompts, record_usage):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise ProviderError("Set OPENAI_API_KEY to use the OpenAI provider.")
+
+    request_options = dict(settings)
+    # Keep the existing best-effort seed for legacy chat models.
+    if "reasoning_effort" not in request_options:
+        request_options["seed"] = seed
 
     def model(stage, payload):
         request = Request(
             "https://api.openai.com/v1/chat/completions",
             data=json.dumps({
-                "model": "gpt-4o-mini",
-                "seed": seed,
-                "response_format": {"type": "json_object"},
-                "max_completion_tokens": 512,
+                **request_options,
                 "messages": [
-                    {"role": "system", "content": PROMPTS[stage]},
+                    {"role": "system", "content": prompts[stage]},
                     {"role": "user", "content": json.dumps(payload)},
                 ],
             }).encode(),
@@ -116,7 +132,21 @@ def openai_model(seed):
         )
         try:
             with urlopen(request, timeout=30) as response:
-                choice = json.load(response)["choices"][0]
+                body = json.load(response)
+        except (HTTPException, OSError) as error:
+            raise ProviderError(f"OpenAI failed at {stage} ({type(error).__name__}).") from error
+        except ValueError as error:
+            raise MalformedReply(f"OpenAI returned a malformed {stage} reply.") from error
+
+        usage = body.get("usage") if isinstance(body, dict) else None
+        if isinstance(usage, dict):
+            input_tokens = usage.get("prompt_tokens")
+            output_tokens = usage.get("completion_tokens")
+            if all(type(count) is int and count >= 0 for count in (input_tokens, output_tokens)):
+                record_usage(input_tokens, output_tokens)
+
+        try:
+            choice = body["choices"][0]
             message = choice["message"]
             if not isinstance(message, dict):
                 raise ValueError("Expected an OpenAI message object")
@@ -128,7 +158,5 @@ def openai_model(seed):
             return validate(stage, json.loads(message["content"]))
         except (ValueError, KeyError, IndexError, TypeError) as error:
             raise MalformedReply(f"OpenAI returned a malformed {stage} reply.") from error
-        except (HTTPException, OSError) as error:
-            raise ProviderError(f"OpenAI failed at {stage} ({type(error).__name__}).") from error
 
     return model

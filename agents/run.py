@@ -2,13 +2,17 @@
 import argparse
 import json
 import sys
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .breaks import CONDITIONS
 from .checkpoint import open_checkpoint
-from .models import MalformedReply, ProviderError, fake_model, openai_model
+from .models import (
+    DEFAULT_OPENAI_MODEL, PROMPTS, MalformedReply, ProviderError,
+    fake_model, openai_model, openai_settings,
+)
 from .signals import TEST_GROUPS, evaluate
 from .swarm import COMPONENTS, DOCUMENTS, Question, read_documents, run_swarm, steps
 
@@ -89,18 +93,24 @@ def positive_int(value):
     return number
 
 
-def write_runs(path, repeats, model_for_seed, source, test_group, checkpoint=None):
-    # Keep any previous runs file intact if a model call or the write fails.
+@contextmanager
+def atomic_output(path):
+    # Keep any previous runs file intact if the work or the write fails.
     output = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
     temporary = Path(output.name)
     try:
         with output:
-            data = collect(repeats, model_for_seed, source, test_group, checkpoint)
-            json.dump(data, output, indent=2)
-            output.write("\n")
+            yield output
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def write_runs(path, repeats, model_for_seed, source, test_group, checkpoint=None):
+    with atomic_output(path) as output:
+        data = collect(repeats, model_for_seed, source, test_group, checkpoint)
+        json.dump(data, output, indent=2)
+        output.write("\n")
     return len(data["runs"])
 
 
@@ -111,8 +121,8 @@ def check_call_plan(parser, remaining_runs, used, limit):
         parser.error(f"--source openai requires --max-calls of at least {used + planned} for this run")
 
 
-def tracked_openai_model(seed, checkpoint, limit):
-    provider = openai_model(seed)
+def tracked_openai_model(seed, settings, prompts, checkpoint, limit):
+    provider = openai_model(seed, settings, prompts, checkpoint.record_usage)
 
     def model(stage, payload):
         for retry in (False, True):
@@ -126,12 +136,21 @@ def tracked_openai_model(seed, checkpoint, limit):
     return model
 
 
+def print_token_totals(input_tokens, output_tokens, unreported=0):
+    missing = f" (usage unavailable for {unreported} reserved calls)" if unreported else ""
+    print(f"Total tokens reported: {input_tokens} input, {output_tokens} output{missing}")
+
+
 def run_openai(args, parser):
     total_runs = len(CONDITIONS) * len(PHASES) * args.repeats
     if not args.resume:
         check_call_plan(parser, total_runs, 0, args.max_calls)
+    settings = openai_settings(args.model)
+    prompts = dict(PROMPTS)
     configuration = {
-        "version": 1,
+        "version": 2,
+        **settings,
+        "prompts": prompts,
         "repeats": args.repeats,
         "tests": args.tests,
         "conditions": [c.id for c in CONDITIONS],
@@ -147,15 +166,21 @@ def run_openai(args, parser):
             check_call_plan(parser, remaining, checkpoint.calls, args.max_calls)
 
         def model_for_seed(seed):
-            return tracked_openai_model(seed, checkpoint, args.max_calls)
+            return tracked_openai_model(seed, settings, prompts, checkpoint, args.max_calls)
 
-        return write_runs(args.out, args.repeats, model_for_seed, "recorded", args.tests, checkpoint)
+        try:
+            count = write_runs(args.out, args.repeats, model_for_seed, "recorded", args.tests, checkpoint)
+            print(f"Wrote {count} recorded runs to {args.out}")
+        finally:
+            print_token_totals(*checkpoint.token_totals())
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", choices=("fake", "openai"), default="fake",
                         help="use the offline simulation (default) or OpenAI")
+    parser.add_argument("--model", default=DEFAULT_OPENAI_MODEL,
+                        help=f"OpenAI model ID (default: {DEFAULT_OPENAI_MODEL})")
     parser.add_argument("--repeats", type=positive_int, default=5,
                         help="runs for each condition in each phase (default: 5)")
     parser.add_argument("--out", type=Path, default=Path("runs.json"),
@@ -174,16 +199,15 @@ def main(argv=None):
         parser.error("--resume requires --source openai")
     try:
         if args.source == "openai":
-            run_count = run_openai(args, parser)
-            source = "recorded"
-        else:
-            run_count = write_runs(args.out, args.repeats, fake_model, "simulated", args.tests)
-            source = "simulated"
+            run_openai(args, parser)
+            return 0
+        count = write_runs(args.out, args.repeats, fake_model, "simulated", args.tests)
     except (ProviderError, OSError, ValueError) as error:
         print(f"Run stopped: {error}", file=sys.stderr)
         return 1
 
-    print(f"Wrote {run_count} {source} runs to {args.out}")
+    print(f"Wrote {count} simulated runs to {args.out}")
+    print_token_totals(0, 0)
     return 0
 
 

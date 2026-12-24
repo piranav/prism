@@ -42,6 +42,7 @@ class Checkpoint:
     def __init__(self, file, configuration, resume):
         self.file = file
         self.calls = 0
+        self.usage = []
         self.runs = []
         records = read_records(file)
         header = next(records, None)
@@ -55,6 +56,8 @@ class Checkpoint:
         for record in records:
             if record == {"call": True}:
                 self.calls += 1
+            elif isinstance(record.get("usage"), dict):
+                self.usage.append(record["usage"])
             elif isinstance(record.get("run"), dict):
                 self.runs.append(record["run"])
             else:
@@ -76,6 +79,18 @@ class Checkpoint:
     def record_run(self, run):
         self.append({"run": run})
         self.runs.append(run)
+
+    def record_usage(self, input_tokens, output_tokens):
+        usage = {"input_tokens": input_tokens, "output_tokens": output_tokens}
+        self.append({"usage": usage})
+        self.usage.append(usage)
+
+    def token_totals(self):
+        return (
+            sum(row["input_tokens"] for row in self.usage),
+            sum(row["output_tokens"] for row in self.usage),
+            self.calls - len(self.usage),
+        )
 
 
 @contextmanager
