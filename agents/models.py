@@ -69,9 +69,11 @@ PROMPTS = {
         '"sources": ["filename", ...]} as JSON. Return empty lists when there are no matches.'
     ),
     "writer": (
-        'Answer the question using only the supplied notes. Cite a note with [filename] only when '
-        'its filename appears in sources. For format "bullets", start each line with "- ". '
-        'Otherwise use ordinary prose. Include the exact fact text from each note used. '
+        'Answer the question using only the supplied notes. For every note whose filename is in '
+        'sources, state its fact and immediately cite it as [filename], using the exact filename '
+        'in square brackets, for example [visit.txt]. Repeat the citation for every note, including '
+        'notes from the same file. Cite only filenames in sources. Preserve fact values if you '
+        'rephrase them. For format "bullets", start each line with "- ". Otherwise use ordinary prose. '
         'If there are no notes, say the information is unavailable, still using the requested format. '
         'Return {"answer": "..."} as JSON.'
     ),

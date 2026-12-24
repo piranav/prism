@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
+from .facts import matches_fact
 from .swarm import Question
 
 
@@ -17,14 +18,6 @@ class Observation:
     @property
     def answer(self):
         return self.writer["output"]["answer"]
-
-
-def normalized(text):
-    return " ".join(text.casefold().split()).rstrip(".")
-
-
-def mentions(answer, fact):
-    return re.search(rf"(?<!\w){re.escape(normalized(fact))}(?!\w)", normalized(answer))
 
 
 def missing_topics(topics, observed):
@@ -66,7 +59,7 @@ def research_complete(obs):
 def research_current(obs):
     for note in obs.research["output"]["notes"]:
         expected = obs.facts.get(note["topic"])
-        if expected is not None and normalized(note["fact"]) != normalized(expected):
+        if expected is not None and not matches_fact(note["topic"], note["fact"], expected):
             return f"The note for {note['topic']} gave a different value from the current library facts."
 
 
@@ -74,7 +67,11 @@ def notes_grounded(obs):
     documents = obs.research["input"]["documents"]
     for note in obs.research["output"]["notes"]:
         source = documents.get(note["source"], "")
-        if f"{note['topic']}: {note['fact']}" not in source.splitlines():
+        facts = (line.partition(":") for line in source.splitlines())
+        if not any(
+            separator and topic.strip() == note["topic"] and matches_fact(topic.strip(), note["fact"], fact)
+            for topic, separator, fact in facts
+        ):
             return "A research note did not match a line in the document it cited."
 
 
@@ -89,7 +86,7 @@ def handoff_sources(obs):
 
 
 def final_correct(obs):
-    missing = [topic for topic, fact in obs.facts.items() if not mentions(obs.answer, fact)]
+    missing = [topic for topic, fact in obs.facts.items() if not matches_fact(topic, obs.answer, fact)]
     if missing:
         return f"The answer left out the expected facts for these topics: {', '.join(missing)}."
 
@@ -119,7 +116,7 @@ def citations_valid(obs):
 
 def uses_notes(obs):
     for note in obs.writer["input"]["notes"]:
-        if not mentions(obs.answer, note["fact"]):
+        if not matches_fact(note["topic"], obs.answer, note["fact"]):
             return "The answer left out a fact from the notes the writer received."
 
 

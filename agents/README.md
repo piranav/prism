@@ -17,6 +17,29 @@ It keeps the original traces and recorded answers and makes zero model calls.
 python -m agents.answer_only runs.json --out answer-runs.json
 ```
 
+Re-score a saved swarm file after changing the checks. This keeps the file's
+selected checks, run metadata, and original traces and makes zero model calls.
+
+```sh
+python -m agents.rescore runs.json --out rescored-runs.json
+```
+
+## Healthy diagnostics
+
+Use `--healthy-only` to run the healthy system in both phases. The runner prints
+a failure count for each selected check and the saved writer reply for every
+failure.
+
+```sh
+python -m agents.run --healthy-only --repeats 5 --out healthy-runs.json
+```
+
+OpenAI healthy diagnostics still require `--max-calls`. Plan six calls per
+repeat for three steps in each of the two phases. Retries count against the cap.
+Keep `--healthy-only` when resuming a healthy diagnostic checkpoint. The saved
+diagnostic file contains one condition. Prism's comparison report requires at
+least two conditions.
+
 ## Simulated slips
 
 Each step has a fixed 5% chance of slipping. These rates are simulation

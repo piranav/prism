@@ -11,7 +11,7 @@ import pytest
 
 from prism.report import check
 
-from . import answer_only, models, run
+from . import answer_only, models, rescore, run
 from .breaks import CONDITIONS
 from .checkpoint import open_checkpoint
 from .models import MalformedReply, ProviderError, fake_model
@@ -170,18 +170,85 @@ def test_answer_only_command_projects_existing_runs_without_models(tmp_path, mon
     assert json.loads(source.read_text(encoding="utf-8")) == original
 
 
-@pytest.mark.parametrize("cap", [[], ["--max-calls", "41"]])
-def test_openai_requires_enough_calls_before_provider_setup(monkeypatch, capsys, cap):
+def test_rescore_replaces_stored_results_without_calling_models(tmp_path, monkeypatch):
+    original = run.collect(2, fake_model, "simulated", "answer", healthy_only=True)
+    first = original["runs"][0]
+    first["trace"][-1]["output"]["answer"] = (
+        "- We open at 9:00 AM. [visit.txt]\n- The loan period is three weeks. [services.txt]"
+    )
+    first["fired"]["final_correct"] = True
+    first["evidence"]["final_correct"] = "A saved false alarm."
+    source, dest = tmp_path / "original.json", tmp_path / "rescored.json"
+    source.write_text(json.dumps(original), encoding="utf-8")
+
+    def unexpected_model(*args):
+        pytest.fail("Re-scoring attempted to call a model")
+
+    monkeypatch.setattr(run, "fake_model", unexpected_model)
+    monkeypatch.setattr(run, "openai_model", unexpected_model)
+    assert rescore.main([str(source), "--out", str(dest)]) == 0
+    result = json.loads(dest.read_text(encoding="utf-8"))
+    assert result["signals"] == original["signals"]
+    assert result["source"] == original["source"]
+    assert len(result["runs"]) == len(original["runs"])
+    assert result["runs"][0]["fired"]["final_correct"] is False
+    assert result["runs"][0]["evidence"] == {}
+    for rescored, stored in zip(result["runs"], original["runs"], strict=True):
+        assert {**rescored, "fired": stored["fired"], "evidence": stored["evidence"]} == stored
+    assert json.loads(source.read_text(encoding="utf-8")) == original
+
+
+@pytest.mark.parametrize(("options", "planned"), [([], 42), (["--healthy-only"], 6)])
+@pytest.mark.parametrize("include_cap", [False, True])
+def test_openai_requires_enough_calls_before_provider_setup(monkeypatch, capsys, options, planned, include_cap):
     def unexpected_provider(*args):
         pytest.fail("OpenAI was set up before the call limit was checked")
 
     monkeypatch.setattr(run, "openai_model", unexpected_provider)
+    cap = ["--max-calls", str(planned - 1)] if include_cap else []
     with pytest.raises(SystemExit) as error:
-        run.main(["--source", "openai", "--repeats", "1", *cap])
+        run.main(["--source", "openai", "--repeats", "1", *options, *cap])
     assert error.value.code == 2
     captured = capsys.readouterr()
-    assert "Planned OpenAI calls: 42" in captured.out
-    assert "requires --max-calls of at least 42" in captured.err
+    assert f"Planned OpenAI calls: {planned}" in captured.out
+    assert f"requires --max-calls of at least {planned}" in captured.err
+
+
+def test_healthy_only_runs_two_phases_with_failure_counts_and_replies(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "healthy.json"
+    calls = []
+    incorrect_reply = "- There are 3 study rooms. [visit.txt]\n- There are 2 renewals. [services.txt]"
+
+    def setup_provider(seed, settings, prompts, record_usage):
+        model = fake_model(seed)
+
+        def provider(stage, payload):
+            calls.append((seed, stage))
+            record_usage(1, 1)
+            if seed == 1 and stage == "writer":
+                return {"answer": incorrect_reply}
+            return model(stage, payload)
+
+        return provider
+
+    monkeypatch.setattr(run, "openai_model", setup_provider)
+    assert run.main([
+        "--source", "openai", "--healthy-only", "--repeats", "1", "--max-calls", "6", "--out", str(path),
+    ]) == 0
+    assert calls == [(seed, stage) for seed in range(2) for stage in COMPONENTS]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert [item["id"] for item in data["conditions"]] == ["healthy"]
+    assert [row["phase"] for row in data["runs"]] == ["select", "fresh"]
+    assert all(row["condition"] == "healthy" for row in data["runs"])
+
+    output = capsys.readouterr().out
+    assert "Planned OpenAI calls: 6 before retries" in output
+    assert "Healthy recorded runs completed: 2" in output
+    assert "final_correct: 1/2 failed" in output
+    assert "uses_notes: 1/2 failed" in output
+    assert "research_current: 0/2 failed" in output
+    assert output.count(f"AI reply: {json.dumps(incorrect_reply)}") == 2
+    assert "Total tokens reported: 6 input, 6 output" in output
 
 
 def test_provider_error_stops_work_and_preserves_previous_runs(tmp_path, monkeypatch, capsys):

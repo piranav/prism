@@ -38,9 +38,10 @@ CASES = (
 )
 
 
-def collect(repeats, model_for_seed, source, test_group="all", checkpoint=None):
+def collect(repeats, model_for_seed, source, test_group="all", checkpoint=None, *, healthy_only=False):
     documents = read_documents(DOCUMENTS / "current")
     signals = TEST_GROUPS[test_group]
+    conditions = CONDITIONS[:1] if healthy_only else CONDITIONS
     saved_runs = tuple(checkpoint.runs) if checkpoint else ()
     runs = []
     for phase_index, phase in enumerate(PHASES):
@@ -48,7 +49,7 @@ def collect(repeats, model_for_seed, source, test_group="all", checkpoint=None):
             # Match the question and seed across conditions within each repeat.
             seed = phase_index * repeats + repeat
             question, expected_facts = CASES[seed % len(CASES)]
-            for condition in CONDITIONS:
+            for condition in conditions:
                 if len(runs) < len(saved_runs):
                     saved = saved_runs[len(runs)]
                     if (saved.get("phase"), saved.get("repeat"), saved.get("condition")) != (
@@ -80,7 +81,7 @@ def collect(repeats, model_for_seed, source, test_group="all", checkpoint=None):
             "components": list(COMPONENTS),
             "links": [["planner", "researcher"], ["researcher", "writer"]],
         },
-        "conditions": [condition.metadata() for condition in CONDITIONS],
+        "conditions": [condition.metadata() for condition in conditions],
         "signals": [signal.metadata() for signal in signals],
         "runs": runs,
     }
@@ -106,12 +107,12 @@ def atomic_output(path):
         temporary.unlink(missing_ok=True)
 
 
-def write_runs(path, repeats, model_for_seed, source, test_group, checkpoint=None):
+def write_runs(path, repeats, model_for_seed, source, test_group, checkpoint=None, *, healthy_only=False):
     with atomic_output(path) as output:
-        data = collect(repeats, model_for_seed, source, test_group, checkpoint)
+        data = collect(repeats, model_for_seed, source, test_group, checkpoint, healthy_only=healthy_only)
         json.dump(data, output, indent=2)
         output.write("\n")
-    return len(data["runs"])
+    return data
 
 
 def check_call_plan(parser, remaining_runs, used, limit):
@@ -141,8 +142,22 @@ def print_token_totals(input_tokens, output_tokens, unreported=0):
     print(f"Total tokens reported: {input_tokens} input, {output_tokens} output{missing}")
 
 
+def print_healthy_summary(runs, signals, source):
+    print(f"Healthy {source} runs completed: {len(runs)}")
+    for signal in signals:
+        failed = [row for row in runs if row["fired"][signal.id]]
+        print(f"{signal.id}: {len(failed)}/{len(runs)} failed")
+        for row in failed:
+            writer = next(step for step in row["trace"] if step["component"] == "writer")
+            answer = json.dumps(writer["output"]["answer"], ensure_ascii=False)
+            print(f"  {row['phase']} repeat {row['repeat']}: {row['evidence'][signal.id]}")
+            print(f"    AI reply: {answer}")
+
+
 def run_openai(args, parser):
-    total_runs = len(CONDITIONS) * len(PHASES) * args.repeats
+    conditions = CONDITIONS[:1] if args.healthy_only else CONDITIONS
+    editions = ("current",) if args.healthy_only else ("current", "archive")
+    total_runs = len(conditions) * len(PHASES) * args.repeats
     if not args.resume:
         check_call_plan(parser, total_runs, 0, args.max_calls)
     settings = openai_settings(args.model)
@@ -153,9 +168,9 @@ def run_openai(args, parser):
         "prompts": prompts,
         "repeats": args.repeats,
         "tests": args.tests,
-        "conditions": [c.id for c in CONDITIONS],
+        "conditions": [c.id for c in conditions],
         "cases": [[asdict(question), facts] for question, facts in CASES],
-        "documents": {edition: read_documents(DOCUMENTS / edition) for edition in ("current", "archive")},
+        "documents": {edition: read_documents(DOCUMENTS / edition) for edition in editions},
     }
     path = args.out.with_name(args.out.name + ".checkpoint.jsonl")
     with open_checkpoint(path, configuration, args.resume) as checkpoint:
@@ -169,9 +184,14 @@ def run_openai(args, parser):
             return tracked_openai_model(seed, settings, prompts, checkpoint, args.max_calls)
 
         try:
-            count = write_runs(args.out, args.repeats, model_for_seed, "recorded", args.tests, checkpoint)
-            print(f"Wrote {count} recorded runs to {args.out}")
+            data = write_runs(
+                args.out, args.repeats, model_for_seed, "recorded", args.tests, checkpoint,
+                healthy_only=args.healthy_only,
+            )
+            print(f"Wrote {len(data['runs'])} recorded runs to {args.out}")
         finally:
+            if args.healthy_only:
+                print_healthy_summary(checkpoint.runs, TEST_GROUPS[args.tests], "recorded")
             print_token_totals(*checkpoint.token_totals())
 
 
@@ -187,6 +207,8 @@ def main(argv=None):
                         help="destination for the runs file (default: runs.json)")
     parser.add_argument("--tests", choices=tuple(TEST_GROUPS), default="all",
                         help="run all checks (default) or just the four answer checks")
+    parser.add_argument("--healthy-only", action="store_true",
+                        help="run only the healthy condition and print each check's failures")
     parser.add_argument("--max-calls", type=positive_int,
                         help="total OpenAI calls allowed, including retries and calls before resuming")
     parser.add_argument("--resume", action="store_true",
@@ -201,12 +223,15 @@ def main(argv=None):
         if args.source == "openai":
             run_openai(args, parser)
             return 0
-        count = write_runs(args.out, args.repeats, fake_model, "simulated", args.tests)
+        data = write_runs(args.out, args.repeats, fake_model, "simulated", args.tests,
+                          healthy_only=args.healthy_only)
     except (ProviderError, OSError, ValueError) as error:
         print(f"Run stopped: {error}", file=sys.stderr)
         return 1
 
-    print(f"Wrote {count} simulated runs to {args.out}")
+    print(f"Wrote {len(data['runs'])} simulated runs to {args.out}")
+    if args.healthy_only:
+        print_healthy_summary(data["runs"], TEST_GROUPS[args.tests], "simulated")
     print_token_totals(0, 0)
     return 0
 
