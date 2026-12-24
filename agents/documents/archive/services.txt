@@ -1,0 +1,2 @@
+loan period: 14 days
+renewal limit: 1 renewal

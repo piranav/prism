@@ -1,0 +1,191 @@
+"""Run the local research swarm and write a Prism runs file."""
+import argparse
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from .breaks import CONDITIONS
+from .checkpoint import open_checkpoint
+from .models import MalformedReply, ProviderError, fake_model, openai_model
+from .signals import TEST_GROUPS, evaluate
+from .swarm import COMPONENTS, DOCUMENTS, Question, read_documents, run_swarm, steps
+
+
+PHASES = ("select", "fresh")
+CASES = (
+    (
+        Question("What are the opening time and the loan period?"),
+        {"opening time": "9 a.m.", "loan period": "21 days"},
+    ),
+    (
+        Question("How many study rooms are there, and what is the renewal limit?"),
+        {"study rooms": "4 rooms", "renewal limit": "2 renewals"},
+    ),
+    (
+        Question("What is the opening time, and how many study rooms are there?"),
+        {"opening time": "9 a.m.", "study rooms": "4 rooms"},
+    ),
+    (
+        Question("What is the loan period, and what is the renewal limit?"),
+        {"loan period": "21 days", "renewal limit": "2 renewals"},
+    ),
+)
+
+
+def collect(repeats, model_for_seed, source, test_group="all", checkpoint=None):
+    documents = read_documents(DOCUMENTS / "current")
+    signals = TEST_GROUPS[test_group]
+    saved_runs = tuple(checkpoint.runs) if checkpoint else ()
+    runs = []
+    for phase_index, phase in enumerate(PHASES):
+        for repeat in range(repeats):
+            # Match the question and seed across conditions within each repeat.
+            seed = phase_index * repeats + repeat
+            question, expected_facts = CASES[seed % len(CASES)]
+            for condition in CONDITIONS:
+                if len(runs) < len(saved_runs):
+                    saved = saved_runs[len(runs)]
+                    if (saved.get("phase"), saved.get("repeat"), saved.get("condition")) != (
+                        phase, repeat, condition.id
+                    ):
+                        raise ValueError("The OpenAI checkpoint contains a run out of order.")
+                    runs.append(saved)
+                    continue
+                stages = condition.wrap(steps(model_for_seed(seed)))
+                trace = run_swarm(question, documents, stages)
+                fired, evidence = evaluate(question, expected_facts, trace, signals)
+                row = {
+                    "condition": condition.id,
+                    "phase": phase,
+                    "repeat": repeat,
+                    "fired": fired,
+                    "evidence": evidence,
+                    "trace": trace,
+                }
+                if checkpoint:
+                    checkpoint.record_run(row)
+                runs.append(row)
+
+    return {
+        "version": 1,
+        "source": source,
+        "system": {
+            "name": "Research swarm",
+            "components": list(COMPONENTS),
+            "links": [["planner", "researcher"], ["researcher", "writer"]],
+        },
+        "conditions": [condition.metadata() for condition in CONDITIONS],
+        "signals": [signal.metadata() for signal in signals],
+        "runs": runs,
+    }
+
+
+def positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def write_runs(path, repeats, model_for_seed, source, test_group, checkpoint=None):
+    # Keep any previous runs file intact if a model call or the write fails.
+    output = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    temporary = Path(output.name)
+    try:
+        with output:
+            data = collect(repeats, model_for_seed, source, test_group, checkpoint)
+            json.dump(data, output, indent=2)
+            output.write("\n")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return len(data["runs"])
+
+
+def check_call_plan(parser, remaining_runs, used, limit):
+    planned = len(COMPONENTS) * remaining_runs
+    print(f"Planned OpenAI calls: {planned} before retries ({used} already counted)", flush=True)
+    if limit is None or limit < used + planned:
+        parser.error(f"--source openai requires --max-calls of at least {used + planned} for this run")
+
+
+def tracked_openai_model(seed, checkpoint, limit):
+    provider = openai_model(seed)
+
+    def model(stage, payload):
+        for retry in (False, True):
+            checkpoint.reserve_call(limit)
+            try:
+                return provider(stage, payload)
+            except MalformedReply:
+                if retry:
+                    raise
+
+    return model
+
+
+def run_openai(args, parser):
+    total_runs = len(CONDITIONS) * len(PHASES) * args.repeats
+    if not args.resume:
+        check_call_plan(parser, total_runs, 0, args.max_calls)
+    configuration = {
+        "version": 1,
+        "repeats": args.repeats,
+        "tests": args.tests,
+        "conditions": [c.id for c in CONDITIONS],
+        "cases": [[asdict(question), facts] for question, facts in CASES],
+        "documents": {edition: read_documents(DOCUMENTS / edition) for edition in ("current", "archive")},
+    }
+    path = args.out.with_name(args.out.name + ".checkpoint.jsonl")
+    with open_checkpoint(path, configuration, args.resume) as checkpoint:
+        remaining = total_runs - len(checkpoint.runs)
+        if remaining < 0:
+            raise ValueError("The OpenAI checkpoint contains more runs than planned.")
+        if args.resume:
+            check_call_plan(parser, remaining, checkpoint.calls, args.max_calls)
+
+        def model_for_seed(seed):
+            return tracked_openai_model(seed, checkpoint, args.max_calls)
+
+        return write_runs(args.out, args.repeats, model_for_seed, "recorded", args.tests, checkpoint)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", choices=("fake", "openai"), default="fake",
+                        help="use the offline simulation (default) or OpenAI")
+    parser.add_argument("--repeats", type=positive_int, default=5,
+                        help="runs for each condition in each phase (default: 5)")
+    parser.add_argument("--out", type=Path, default=Path("runs.json"),
+                        help="destination for the runs file (default: runs.json)")
+    parser.add_argument("--tests", choices=tuple(TEST_GROUPS), default="all",
+                        help="run all checks (default) or just the four answer checks")
+    parser.add_argument("--max-calls", type=positive_int,
+                        help="total OpenAI calls allowed, including retries and calls before resuming")
+    parser.add_argument("--resume", action="store_true",
+                        help="continue an OpenAI run from the checkpoint next to --out")
+    args = parser.parse_args(argv)
+
+    if args.out.is_dir():
+        parser.error("--out must name a file")
+    if args.resume and args.source != "openai":
+        parser.error("--resume requires --source openai")
+    try:
+        if args.source == "openai":
+            run_count = run_openai(args, parser)
+            source = "recorded"
+        else:
+            run_count = write_runs(args.out, args.repeats, fake_model, "simulated", args.tests)
+            source = "simulated"
+    except (ProviderError, OSError, ValueError) as error:
+        print(f"Run stopped: {error}", file=sys.stderr)
+        return 1
+
+    print(f"Wrote {run_count} {source} runs to {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
