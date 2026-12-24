@@ -1,0 +1,1328 @@
+{
+  "version": 1,
+  "source": "simulated",
+  "system": {
+    "name": "Research swarm (made-up sample)",
+    "components": [
+      "planner",
+      "researcher",
+      "writer"
+    ],
+    "links": [
+      [
+        "planner",
+        "researcher"
+      ],
+      [
+        "researcher",
+        "writer"
+      ]
+    ]
+  },
+  "conditions": [
+    {
+      "id": "healthy",
+      "label": "Healthy",
+      "component": null,
+      "what_we_did": "Nothing. This is the normal system."
+    },
+    {
+      "id": "planner_drops_step",
+      "label": "Planner drops a step",
+      "component": "planner",
+      "what_we_did": "Removed one step from the plan."
+    },
+    {
+      "id": "research_empty",
+      "label": "Search returns nothing",
+      "component": "researcher",
+      "what_we_did": "Search always returned an empty list."
+    },
+    {
+      "id": "research_stale",
+      "label": "Search returns old pages",
+      "component": "researcher",
+      "what_we_did": "Swapped current pages for outdated ones."
+    },
+    {
+      "id": "handoff_lost",
+      "label": "Handoff lost",
+      "component": "researcher->writer",
+      "what_we_did": "The writer never received the research notes."
+    },
+    {
+      "id": "writer_forgets",
+      "label": "Writer forgets instructions",
+      "component": "writer",
+      "what_we_did": "Removed the user's formatting instructions."
+    },
+    {
+      "id": "writer_ignores_sources",
+      "label": "Writer ignores sources",
+      "component": "writer",
+      "what_we_did": "Hid the source list from the writer."
+    }
+  ],
+  "signals": [
+    {
+      "id": "final_correct",
+      "label": "Final answer is correct",
+      "checks": "The answer contains the expected facts.",
+      "cost": 3
+    },
+    {
+      "id": "plan_complete",
+      "label": "Plan has every step",
+      "checks": "The plan covers each part of the question.",
+      "cost": 1
+    },
+    {
+      "id": "sources_found",
+      "label": "Research found sources",
+      "checks": "At least one source came back.",
+      "cost": 1
+    },
+    {
+      "id": "notes_nonempty",
+      "label": "Research notes are not empty",
+      "checks": "The notes contain text.",
+      "cost": 1
+    },
+    {
+      "id": "cites_source",
+      "label": "Answer cites a source",
+      "checks": "The answer links to a source.",
+      "cost": 1
+    },
+    {
+      "id": "follows_format",
+      "label": "Answer follows the format",
+      "checks": "The answer uses the requested format.",
+      "cost": 1
+    },
+    {
+      "id": "judge_quality",
+      "label": "AI judge likes the answer",
+      "checks": "A model scores the answer 4 or 5.",
+      "cost": 5
+    },
+    {
+      "id": "polite",
+      "label": "Answer is polite",
+      "checks": "No rude wording.",
+      "cost": 1
+    }
+  ],
+  "settings": {
+    "min_gap": 0.8,
+    "missed_weight": 3.0,
+    "budget": null
+  },
+  "summary": {
+    "headline": "4 of 8 tests notice 5 of 6 breaks and tell apart 14 of 15 pairs, confirmed on fresh runs.",
+    "checked_on_fresh_runs": true,
+    "tests_kept": 4,
+    "tests_total": 8,
+    "cost_kept": 6.0,
+    "cost_total": 14.0,
+    "noticed": [
+      5,
+      6
+    ],
+    "told_apart": [
+      14,
+      15
+    ],
+    "confused": 1,
+    "shaky": 1
+  },
+  "pairs": [
+    {
+      "a": "healthy",
+      "b": "planner_drops_step",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"Plan has every step\" failed 0 of 5 runs for Healthy and 5 of 5 for Planner drops a step. It held up on fresh runs: failed 0 of 5 runs for Healthy and 5 of 5 for Planner drops a step.",
+      "evidence": {
+        "signal": "plan_complete",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "research_empty",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Healthy and 5 of 5 for Search returns nothing. It held up on fresh runs: failed 0 of 5 runs for Healthy and 5 of 5 for Search returns nothing.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "research_stale",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"Final answer is correct\" failed 0 of 5 runs for Healthy and 5 of 5 for Search returns old pages. It held up on fresh runs: failed 0 of 5 runs for Healthy and 5 of 5 for Search returns old pages.",
+      "evidence": {
+        "signal": "final_correct",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "handoff_lost",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Healthy and 5 of 5 for Handoff lost. It held up on fresh runs: failed 0 of 5 runs for Healthy and 5 of 5 for Handoff lost.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "writer_forgets",
+      "kind": "notice",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"Answer follows the format\", failed 0 of 5 runs for Healthy and 3 of 5 for Writer forgets instructions: a gap of 0.60, and we need 0.80.",
+      "evidence": {
+        "signal": "follows_format",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            3,
+            5
+          ],
+          "gap": 0.6
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            4,
+            5
+          ],
+          "gap": 0.8
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "writer_ignores_sources",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Healthy and 5 of 5 for Writer ignores sources. It held up on fresh runs: failed 0 of 5 runs for Healthy and 5 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "planner_drops_step",
+      "b": "research_empty",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Planner drops a step and 5 of 5 for Search returns nothing. It held up on fresh runs: failed 0 of 5 runs for Planner drops a step and 5 of 5 for Search returns nothing.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "planner_drops_step",
+      "b": "research_stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Plan has every step\" failed 5 of 5 runs for Planner drops a step and 0 of 5 for Search returns old pages. It held up on fresh runs: failed 5 of 5 runs for Planner drops a step and 0 of 5 for Search returns old pages.",
+      "evidence": {
+        "signal": "plan_complete",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "planner_drops_step",
+      "b": "handoff_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Planner drops a step and 5 of 5 for Handoff lost. It held up on fresh runs: failed 0 of 5 runs for Planner drops a step and 5 of 5 for Handoff lost.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "planner_drops_step",
+      "b": "writer_forgets",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Plan has every step\" failed 5 of 5 runs for Planner drops a step and 0 of 5 for Writer forgets instructions. It held up on fresh runs: failed 5 of 5 runs for Planner drops a step and 0 of 5 for Writer forgets instructions.",
+      "evidence": {
+        "signal": "plan_complete",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "planner_drops_step",
+      "b": "writer_ignores_sources",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Planner drops a step and 5 of 5 for Writer ignores sources. It held up on fresh runs: failed 0 of 5 runs for Planner drops a step and 5 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_empty",
+      "b": "research_stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 5 of 5 runs for Search returns nothing and 0 of 5 for Search returns old pages. It held up on fresh runs: failed 5 of 5 runs for Search returns nothing and 0 of 5 for Search returns old pages.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_empty",
+      "b": "handoff_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Research found sources\" failed 5 of 5 runs for Search returns nothing and 0 of 5 for Handoff lost. It held up on fresh runs: failed 5 of 5 runs for Search returns nothing and 0 of 5 for Handoff lost.",
+      "evidence": {
+        "signal": "sources_found",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_empty",
+      "b": "writer_forgets",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 5 of 5 runs for Search returns nothing and 0 of 5 for Writer forgets instructions. It held up on fresh runs: failed 5 of 5 runs for Search returns nothing and 0 of 5 for Writer forgets instructions.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_empty",
+      "b": "writer_ignores_sources",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Research found sources\" failed 5 of 5 runs for Search returns nothing and 0 of 5 for Writer ignores sources. It held up on fresh runs: failed 5 of 5 runs for Search returns nothing and 0 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "sources_found",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_stale",
+      "b": "handoff_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Search returns old pages and 5 of 5 for Handoff lost. It held up on fresh runs: failed 0 of 5 runs for Search returns old pages and 5 of 5 for Handoff lost.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_stale",
+      "b": "writer_forgets",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Final answer is correct\" failed 5 of 5 runs for Search returns old pages and 0 of 5 for Writer forgets instructions. It held up on fresh runs: failed 5 of 5 runs for Search returns old pages and 0 of 5 for Writer forgets instructions.",
+      "evidence": {
+        "signal": "final_correct",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "research_stale",
+      "b": "writer_ignores_sources",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Search returns old pages and 5 of 5 for Writer ignores sources. It held up on fresh runs: failed 0 of 5 runs for Search returns old pages and 5 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "handoff_lost",
+      "b": "writer_forgets",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 5 of 5 runs for Handoff lost and 0 of 5 for Writer forgets instructions. It held up on fresh runs: failed 5 of 5 runs for Handoff lost and 0 of 5 for Writer forgets instructions.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            0,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "handoff_lost",
+      "b": "writer_ignores_sources",
+      "kind": "tell_apart",
+      "status": "shaky",
+      "why": "\"Final answer is correct\" failed 5 of 5 runs for Handoff lost and 1 of 5 for Writer ignores sources. But it did not hold up on fresh runs: failed 5 of 5 runs for Handoff lost and 2 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "final_correct",
+        "select": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            1,
+            5
+          ],
+          "gap": 0.8
+        },
+        "fresh": {
+          "a": [
+            5,
+            5
+          ],
+          "b": [
+            2,
+            5
+          ],
+          "gap": 0.6
+        }
+      }
+    },
+    {
+      "a": "writer_forgets",
+      "b": "writer_ignores_sources",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"Answer cites a source\" failed 0 of 5 runs for Writer forgets instructions and 5 of 5 for Writer ignores sources. It held up on fresh runs: failed 0 of 5 runs for Writer forgets instructions and 5 of 5 for Writer ignores sources.",
+      "evidence": {
+        "signal": "cites_source",
+        "select": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            5
+          ],
+          "b": [
+            5,
+            5
+          ],
+          "gap": 1.0
+        }
+      }
+    }
+  ],
+  "tests": [
+    {
+      "id": "final_correct",
+      "decision": "keep",
+      "why": "Without it you lose noticing Search returns old pages, telling Search returns old pages from Writer forgets instructions and telling Handoff lost from Writer ignores sources.",
+      "separates": [
+        [
+          "healthy",
+          "planner_drops_step"
+        ],
+        [
+          "healthy",
+          "research_empty"
+        ],
+        [
+          "healthy",
+          "research_stale"
+        ],
+        [
+          "healthy",
+          "handoff_lost"
+        ],
+        [
+          "planner_drops_step",
+          "writer_forgets"
+        ],
+        [
+          "planner_drops_step",
+          "writer_ignores_sources"
+        ],
+        [
+          "research_empty",
+          "writer_forgets"
+        ],
+        [
+          "research_empty",
+          "writer_ignores_sources"
+        ],
+        [
+          "research_stale",
+          "writer_forgets"
+        ],
+        [
+          "research_stale",
+          "writer_ignores_sources"
+        ],
+        [
+          "handoff_lost",
+          "writer_forgets"
+        ],
+        [
+          "handoff_lost",
+          "writer_ignores_sources"
+        ]
+      ],
+      "only_this": [
+        [
+          "healthy",
+          "research_stale"
+        ],
+        [
+          "research_stale",
+          "writer_forgets"
+        ],
+        [
+          "handoff_lost",
+          "writer_ignores_sources"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          5,
+          5
+        ],
+        "research_empty": [
+          5,
+          5
+        ],
+        "research_stale": [
+          5,
+          5
+        ],
+        "handoff_lost": [
+          5,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          1,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "plan_complete",
+      "decision": "keep",
+      "why": "Without it you lose telling Planner drops a step from Search returns old pages.",
+      "separates": [
+        [
+          "healthy",
+          "planner_drops_step"
+        ],
+        [
+          "planner_drops_step",
+          "research_empty"
+        ],
+        [
+          "planner_drops_step",
+          "research_stale"
+        ],
+        [
+          "planner_drops_step",
+          "handoff_lost"
+        ],
+        [
+          "planner_drops_step",
+          "writer_forgets"
+        ],
+        [
+          "planner_drops_step",
+          "writer_ignores_sources"
+        ]
+      ],
+      "only_this": [
+        [
+          "planner_drops_step",
+          "research_stale"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          5,
+          5
+        ],
+        "research_empty": [
+          0,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          0,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          0,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "sources_found",
+      "decision": "keep",
+      "why": "Without it you lose telling Search returns nothing from Handoff lost.",
+      "separates": [
+        [
+          "healthy",
+          "research_empty"
+        ],
+        [
+          "planner_drops_step",
+          "research_empty"
+        ],
+        [
+          "research_empty",
+          "research_stale"
+        ],
+        [
+          "research_empty",
+          "handoff_lost"
+        ],
+        [
+          "research_empty",
+          "writer_forgets"
+        ],
+        [
+          "research_empty",
+          "writer_ignores_sources"
+        ]
+      ],
+      "only_this": [
+        [
+          "research_empty",
+          "handoff_lost"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          0,
+          5
+        ],
+        "research_empty": [
+          5,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          0,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          0,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "notes_nonempty",
+      "decision": "duplicate",
+      "why": "The kept tests already separate everything this one does.",
+      "separates": [
+        [
+          "healthy",
+          "research_empty"
+        ],
+        [
+          "planner_drops_step",
+          "research_empty"
+        ],
+        [
+          "research_empty",
+          "research_stale"
+        ],
+        [
+          "research_empty",
+          "handoff_lost"
+        ],
+        [
+          "research_empty",
+          "writer_forgets"
+        ],
+        [
+          "research_empty",
+          "writer_ignores_sources"
+        ]
+      ],
+      "only_this": [],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          0,
+          5
+        ],
+        "research_empty": [
+          5,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          0,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          0,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "cites_source",
+      "decision": "keep",
+      "why": "Without it you lose noticing Writer ignores sources, telling Search returns old pages from Handoff lost and telling Writer forgets instructions from Writer ignores sources.",
+      "separates": [
+        [
+          "healthy",
+          "research_empty"
+        ],
+        [
+          "healthy",
+          "handoff_lost"
+        ],
+        [
+          "healthy",
+          "writer_ignores_sources"
+        ],
+        [
+          "planner_drops_step",
+          "research_empty"
+        ],
+        [
+          "planner_drops_step",
+          "handoff_lost"
+        ],
+        [
+          "planner_drops_step",
+          "writer_ignores_sources"
+        ],
+        [
+          "research_empty",
+          "research_stale"
+        ],
+        [
+          "research_empty",
+          "writer_forgets"
+        ],
+        [
+          "research_stale",
+          "handoff_lost"
+        ],
+        [
+          "research_stale",
+          "writer_ignores_sources"
+        ],
+        [
+          "handoff_lost",
+          "writer_forgets"
+        ],
+        [
+          "writer_forgets",
+          "writer_ignores_sources"
+        ]
+      ],
+      "only_this": [
+        [
+          "healthy",
+          "writer_ignores_sources"
+        ],
+        [
+          "research_stale",
+          "handoff_lost"
+        ],
+        [
+          "writer_forgets",
+          "writer_ignores_sources"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          0,
+          5
+        ],
+        "research_empty": [
+          5,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          5,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          5,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "follows_format",
+      "decision": "no_help",
+      "why": "It did not separate any of the breaks we tried.",
+      "separates": [],
+      "only_this": [],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          0,
+          5
+        ],
+        "research_empty": [
+          0,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          0,
+          5
+        ],
+        "writer_forgets": [
+          3,
+          5
+        ],
+        "writer_ignores_sources": [
+          0,
+          5
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "judge_quality",
+      "decision": "no_help",
+      "why": "It did not separate any of the breaks we tried.",
+      "separates": [],
+      "only_this": [],
+      "fired": {
+        "healthy": [
+          2,
+          5
+        ],
+        "planner_drops_step": [
+          4,
+          5
+        ],
+        "research_empty": [
+          4,
+          5
+        ],
+        "research_stale": [
+          3,
+          5
+        ],
+        "handoff_lost": [
+          4,
+          5
+        ],
+        "writer_forgets": [
+          2,
+          5
+        ],
+        "writer_ignores_sources": [
+          2,
+          5
+        ]
+      },
+      "false_alarm": true
+    },
+    {
+      "id": "polite",
+      "decision": "no_help",
+      "why": "It did not separate any of the breaks we tried.",
+      "separates": [],
+      "only_this": [],
+      "fired": {
+        "healthy": [
+          0,
+          5
+        ],
+        "planner_drops_step": [
+          0,
+          5
+        ],
+        "research_empty": [
+          0,
+          5
+        ],
+        "research_stale": [
+          0,
+          5
+        ],
+        "handoff_lost": [
+          0,
+          5
+        ],
+        "writer_forgets": [
+          0,
+          5
+        ],
+        "writer_ignores_sources": [
+          0,
+          5
+        ]
+      },
+      "false_alarm": false
+    }
+  ]
+}
