@@ -501,6 +501,35 @@ a {
   color: var(--text-quiet);
 }
 
+/* Manual copy fallback when clipboard copy fails */
+.manual-copy {
+  margin-top: 16px;
+}
+
+.manual-copy__hint {
+  margin: 0 0 8px;
+  color: var(--text-quiet);
+  font-size: var(--size-small);
+}
+
+.manual-copy__textarea {
+  width: 100%;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line-outer);
+  border-radius: var(--radius-none);
+  font-family: var(--font-sans);
+  font-size: var(--size-small);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.manual-copy__textarea:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
 /* Unused tests tab */
 .unused-row {
   padding: 24px 0;
@@ -641,7 +670,30 @@ a {
   font-size: var(--size-small);
 }
 
-/* Same-step mixups in Proof view */
+/* Same-step mixups and collapsible disclosures in Proof view */
+.proof-disclosure__summary {
+  cursor: pointer;
+  font-size: var(--size-text);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  padding: 4px 0;
+}
+
+.proof-disclosure[open] .proof-disclosure__summary {
+  margin-bottom: 12px;
+}
+
+.attention-disclosure {
+  margin: 12px 0 20px;
+}
+
+.attention-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .same-step-list {
   list-style: none;
   margin: 0;
@@ -851,7 +903,7 @@ a {
   border-bottom: 1px solid var(--line-outer);
   padding: 0;
   vertical-align: bottom;
-  min-width: 110px;
+  min-width: 132px;
 }
 
 .heat-table__col-head--system {

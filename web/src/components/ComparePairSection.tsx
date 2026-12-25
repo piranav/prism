@@ -106,41 +106,80 @@ export function ComparePairSection({
         </p>
       )}
 
-      {(confusedPairs.length > 0 || shakyPairs.length > 0) && (
-        <div className="attention-strip" aria-label="Pairs needing attention">
-          <span className="proof-meta">Jump to:</span>
-          {confusedPairs.map((p) => {
-            const active = canonicalPairKey(p.a, p.b) === currentPairKey;
-            return (
-              <button
-                key={`${p.a}-${p.b}`}
-                type="button"
-                className={`header-link ${active ? 'header-link--active' : ''}`}
-                aria-pressed={active}
-                onClick={() => onSelectPair([p.a, p.b])}
-              >
-                {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
-                (can&apos;t tell apart)
-              </button>
-            );
-          })}
-          {shakyPairs.map((p) => {
-            const active = canonicalPairKey(p.a, p.b) === currentPairKey;
-            return (
-              <button
-                key={`${p.a}-${p.b}`}
-                type="button"
-                className={`header-link ${active ? 'header-link--active' : ''}`}
-                aria-pressed={active}
-                onClick={() => onSelectPair([p.a, p.b])}
-              >
-                {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
-                (shaky)
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {(confusedPairs.length > 0 || shakyPairs.length > 0) &&
+        (confusedPairs.length + shakyPairs.length > 4 ? (
+          <details className="proof-disclosure attention-disclosure">
+            <summary className="proof-disclosure__summary">
+              Jump to a pair ({confusedPairs.length + shakyPairs.length})
+            </summary>
+            <div className="attention-list" aria-label="Pairs needing attention">
+              {confusedPairs.map((p) => {
+                const active = canonicalPairKey(p.a, p.b) === currentPairKey;
+                return (
+                  <button
+                    key={`${p.a}-${p.b}`}
+                    type="button"
+                    className={`header-link ${active ? 'header-link--active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => onSelectPair([p.a, p.b])}
+                  >
+                    {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
+                    (can&apos;t tell apart)
+                  </button>
+                );
+              })}
+              {shakyPairs.map((p) => {
+                const active = canonicalPairKey(p.a, p.b) === currentPairKey;
+                return (
+                  <button
+                    key={`${p.a}-${p.b}`}
+                    type="button"
+                    className={`header-link ${active ? 'header-link--active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => onSelectPair([p.a, p.b])}
+                  >
+                    {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
+                    (shaky)
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        ) : (
+          <div className="attention-strip" aria-label="Pairs needing attention">
+            <span className="proof-meta">Jump to:</span>
+            {confusedPairs.map((p) => {
+              const active = canonicalPairKey(p.a, p.b) === currentPairKey;
+              return (
+                <button
+                  key={`${p.a}-${p.b}`}
+                  type="button"
+                  className={`header-link ${active ? 'header-link--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => onSelectPair([p.a, p.b])}
+                >
+                  {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
+                  (can&apos;t tell apart)
+                </button>
+              );
+            })}
+            {shakyPairs.map((p) => {
+              const active = canonicalPairKey(p.a, p.b) === currentPairKey;
+              return (
+                <button
+                  key={`${p.a}-${p.b}`}
+                  type="button"
+                  className={`header-link ${active ? 'header-link--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => onSelectPair([p.a, p.b])}
+                >
+                  {conditionMap.get(p.a)?.label ?? p.a} or {conditionMap.get(p.b)?.label ?? p.b}{' '}
+                  (shaky)
+                </button>
+              );
+            })}
+          </div>
+        ))}
 
       <div className="pair-picker">
         <div className="picker-field">

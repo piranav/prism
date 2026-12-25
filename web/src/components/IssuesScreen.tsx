@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildSolvesLookup,
   conditionCause,
@@ -38,6 +38,8 @@ export function IssuesScreen({ advice, report, runs, onOpenProof }: IssuesScreen
   const [addedChecks, setAddedChecks] = useState<Set<string>>(() => new Set());
   const [mixupSteps, setMixupSteps] = useState<Record<string, number>>({});
   const [copiedCheckId, setCopiedCheckId] = useState<string | null>(null);
+  const [manualCopyCheckId, setManualCopyCheckId] = useState<string | null>(null);
+  const manualCodeRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Reset UI state when a different advice.json is loaded.
   useEffect(() => {
@@ -46,7 +48,16 @@ export function IssuesScreen({ advice, report, runs, onOpenProof }: IssuesScreen
     setAddedChecks(new Set());
     setMixupSteps({});
     setCopiedCheckId(null);
+    setManualCopyCheckId(null);
   }, [advice]);
+
+  // Select the fallback code block automatically when clipboard copy fails.
+  useEffect(() => {
+    if (manualCopyCheckId && manualCodeRef.current) {
+      manualCodeRef.current.focus();
+      manualCodeRef.current.select();
+    }
+  }, [manualCopyCheckId]);
 
   const conditionMap = useMemo(() => getConditionMap(advice), [advice]);
   const signalMap = useMemo(() => getSignalMap(advice), [advice]);
@@ -97,22 +108,28 @@ export function IssuesScreen({ advice, report, runs, onOpenProof }: IssuesScreen
       return next;
     });
     setCopiedCheckId(null);
+    setManualCopyCheckId((prev) => (prev === checkId ? null : prev));
   }, []);
 
   const handleCopyCode = useCallback(async (checkId: string, code: string) => {
+    setCopiedCheckId(null);
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      setManualCopyCheckId(checkId);
+      return;
+    }
     try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(code);
-      }
+      await navigator.clipboard.writeText(code);
+      setManualCopyCheckId(null);
       setCopiedCheckId(checkId);
     } catch {
-      setCopiedCheckId(checkId);
+      setManualCopyCheckId(checkId);
     }
   }, []);
 
   const selectTab = (tab: IssueTabId) => {
     setActiveTab(tab);
     setOpenIndex(0);
+    setManualCopyCheckId(null);
   };
 
   const renderIssueList = (items: IssueItem[], tabKey: string) => {
@@ -452,6 +469,29 @@ export function IssuesScreen({ advice, report, runs, onOpenProof }: IssuesScreen
                               <span className="issue-solves">{impactText}</span>
                             )}
                           </div>
+
+                          {activeCheck.isAdded &&
+                            manualCopyCheckId === activeCheck.checkId &&
+                            typeof activeSignal?.code === 'string' &&
+                            activeSignal.code.trim().length > 0 && (
+                              <div className="manual-copy" role="region" aria-label="Check code">
+                                <p className="manual-copy__hint">
+                                  Could not copy automatically. Press Cmd+C or Ctrl+C to copy:
+                                </p>
+                                <textarea
+                                  ref={manualCodeRef}
+                                  readOnly
+                                  aria-label={`Code for ${activeSignal.label}`}
+                                  className="manual-copy__textarea"
+                                  rows={Math.min(
+                                    10,
+                                    Math.max(2, activeSignal.code.split(/\r?\n/).length)
+                                  )}
+                                  value={activeSignal.code}
+                                  onClick={(e) => e.currentTarget.select()}
+                                />
+                              </div>
+                            )}
                         </>
                       )}
                     </div>
