@@ -21,6 +21,7 @@ export interface SignalSpec {
   label: string;
   checks: string;
   cost: number;
+  code?: string;
 }
 
 export type CountPair = [number, number];
@@ -149,6 +150,20 @@ export interface AdviceProgress {
   of: number;
 }
 
+export interface IssueSide {
+  component: string;
+  conditions: string[];
+}
+
+export interface IssueItem {
+  kind: MixupKind;
+  a: IssueSide;
+  b: IssueSide;
+  mixups: number[];
+  checks: string[];
+  unsolved: number;
+}
+
 export interface AdviceData {
   version: 1;
   source: SourceType;
@@ -166,6 +181,8 @@ export interface AdviceData {
   told_apart: AdviceProgress;
   noticed: AdviceProgress;
   mixups: Mixup[];
+  issues: IssueItem[];
+  same_step: number[];
 }
 
 export interface TraceStep {

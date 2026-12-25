@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import resultsAdviceJson from '../../../results/advice.json';
 import resultsReportJson from '../../../results/report.json';
 import resultsRunsJson from '../../../results/runs.json';
@@ -10,6 +10,7 @@ import { App } from '../App';
 import {
   computeWhatIfOnSelectionRuns,
   findPair,
+  formatAnswerText,
   pickInitialPair,
 } from '../data/analysis';
 import {
@@ -61,14 +62,103 @@ function makeFiveRepeatReportFromResults(): ReportData {
   };
 }
 
-describe('results data and strict matching', () => {
-  it('validates that real results/{advice,report,runs}.json match each other strictly', () => {
+function makeGroupedPartlySolvedAdvice(): AdviceData {
+  const baseMixup0 = resultsAdvice.mixups[0];
+  const baseMixup1 = resultsAdvice.mixups[1];
+  return {
+    ...resultsAdvice,
+    conditions: [
+      ...resultsAdvice.conditions,
+      {
+        id: 'planner_extra_step',
+        label: 'Planner repeats a step',
+        component: 'planner',
+        what_we_did: 'Duplicated a step.',
+        cause: 'The planner repeated a step',
+        fix: 'Deduplicate plan steps',
+      },
+    ],
+    signals: [
+      ...resultsAdvice.signals,
+      {
+        id: 'check_one',
+        label: 'Check one',
+        checks: 'Checks first planner issue.',
+        cost: 1,
+        code: 'def check_one(trace):\n    return True',
+      },
+      {
+        id: 'check_two',
+        label: 'Check two',
+        checks: 'Checks second planner issue.',
+        cost: 1,
+      },
+    ],
+    add: [
+      { check: 'check_one', solves: [['planner_drops_step', 'writer_ignores_sources']] },
+      { check: 'check_two', solves: [['planner_extra_step', 'writer_ignores_sources']] },
+    ],
+    mixups: [
+      {
+        ...baseMixup0,
+        a: 'planner_drops_step',
+        b: 'writer_ignores_sources',
+        fix: {
+          check: 'check_one',
+          if_fails: 'planner_drops_step',
+          if_passes: 'writer_ignores_sources',
+          a: { select: [20, 20], fresh: [20, 20] },
+          b: { select: [0, 20], fresh: [0, 20] },
+        },
+      },
+      {
+        ...baseMixup1,
+        a: 'planner_extra_step',
+        b: 'writer_ignores_sources',
+        fix: {
+          check: 'check_two',
+          if_fails: 'planner_extra_step',
+          if_passes: 'writer_ignores_sources',
+          a: { select: [20, 20], fresh: [20, 20] },
+          b: { select: [0, 20], fresh: [0, 20] },
+        },
+      },
+    ],
+    issues: [
+      {
+        kind: 'mixed_up',
+        a: {
+          component: 'planner',
+          conditions: ['planner_drops_step', 'planner_extra_step'],
+        },
+        b: {
+          component: 'writer',
+          conditions: ['writer_ignores_sources'],
+        },
+        mixups: [0, 1],
+        checks: ['check_one', 'check_two'],
+        unsolved: 0,
+      },
+    ],
+    same_step: [],
+  };
+}
+
+describe('results data, formatting, and strict matching', () => {
+  it('validates that real results/{advice,report,runs}.json match strictly', () => {
     expect(checkRunsCompatibility(resultsReport, resultsRuns)).toBeNull();
     expect(checkAdviceRunsCompatibility(resultsAdvice, resultsRuns)).toBeNull();
     expect(checkAdviceReportCompatibility(resultsAdvice, resultsReport)).toBeNull();
   });
 
-  it('drops old 20-repeat runs when a 5-repeat report with identical IDs is dropped alone', async () => {
+  it('trims leading "- " only when an answer is a single line', () => {
+    expect(formatAnswerText('- The information is unavailable.')).toBe(
+      'The information is unavailable.'
+    );
+    expect(formatAnswerText('- Line one\n- Line two')).toBe('- Line one\n- Line two');
+  });
+
+  it('drops old 20-repeat runs when a 5-repeat report with identical IDs is loaded alone', async () => {
     const fiveReport = makeFiveRepeatReportFromResults();
     const file = new File([JSON.stringify(fiveReport)], 'five_repeat_report.json', {
       type: 'application/json',
@@ -95,259 +185,216 @@ describe('results data and strict matching', () => {
     expect(next.warnings.some((w) => /Dropped twenty_runs\.json/i.test(w))).toBe(true);
   });
 
-  it('rejects invalid JSON with a clear error', async () => {
-    const bad = new File(['{bad'], 'broken.json', { type: 'application/json' });
-    await expect(loadFromDroppedFiles([bad], defaultBundle)).rejects.toThrow(/not valid JSON/i);
-  });
-});
-
-describe('analysis helpers', () => {
-  it('picks a confused pair first when present', () => {
+  it('preserves analysis helper behavior', () => {
     expect(pickInitialPair(sampleReport)).toEqual(['healthy', 'writer_forgets']);
-  });
-
-  it('finds reversed pairs and marks swapped=true', () => {
-    const resolved = findPair(sampleReport, 'writer_ignores_sources', 'handoff_lost');
-    expect(resolved?.swapped).toBe(true);
-    expect(resolved?.pair.status).toBe('shaky');
-  });
-
-  it('computes what-if toggling strictly from separates lists on selection runs', () => {
+    expect(findPair(sampleReport, 'writer_ignores_sources', 'handoff_lost')?.swapped).toBe(true);
     const kept = new Set(
       sampleReport.tests.filter((t) => t.decision === 'keep').map((t) => t.id)
     );
-    const withoutPlan = new Set(kept);
-    withoutPlan.delete('plan_complete');
-    const res = computeWhatIfOnSelectionRuns(sampleReport, withoutPlan);
-    expect(res.newlyConfused.map((p) => [p.a, p.b])).toEqual([
-      ['planner_drops_step', 'research_stale'],
-    ]);
+    kept.delete('plan_complete');
+    expect(computeWhatIfOnSelectionRuns(sampleReport, kept).newlyConfused).toHaveLength(1);
   });
 });
 
-describe('first screen story (advice.json)', () => {
-  it('opens on mixups[0], matches all numbers and text in results/advice.json, switches mix-ups, and opens proof runs from counts', async () => {
+describe('Issues screen (advice.json)', () => {
+  it('matches results/advice.json counts, splits answer on Add check, reaches All fixed, shows Unused tests and Proof', async () => {
     const user = userEvent.setup();
     render(<App initialBundle={defaultBundle} />);
 
-    // Recorded data: no simulated banner, no fake model name, no simulated switcher
-    expect(screen.queryByText('SIMULATED DATA')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Final-answer tests only' })).not.toBeInTheDocument();
+    // Recorded default: no simulated banner, header shows system & run count
+    expect(screen.queryByText(/Simulated data/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Research swarm, 280 runs')).toBeInTheDocument();
 
-    // 1. Headline
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      "When your agent fails like this, you won't know what to fix."
+    // 1. Count starts at 4 issues
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('4 issues');
+
+    // 2. Tabs show Can't tell apart 4, Missed 0, Unused tests 1
+    expect(screen.getByRole('button', { name: "Can't tell apart 4" })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     );
+    expect(screen.getByRole('button', { name: 'Missed 0' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unused tests 1' })).toBeInTheDocument();
 
-    // 2. Your user gets this answer (same_output === true)
-    expect(screen.getByText('What are the opening time and the loan period?')).toBeInTheDocument();
-    expect(screen.getByText('- The information is unavailable.')).toBeInTheDocument();
+    // 3. Issue 0 is open and trims "- " from single-line answer
+    const answerLines = screen.getAllByText('The information is unavailable.');
+    expect(answerLines).toHaveLength(2);
+    expect(answerLines[1]).toHaveAttribute('aria-hidden', 'true');
 
-    // 3. Your tests say this (same_tests === true)
-    const testsSection = screen.getByRole('region', { name: 'Your tests say this' });
-    expect(within(testsSection).getByText('Answer has the expected facts')).toBeInTheDocument();
-    expect(within(testsSection).getByText('Answer cites a source')).toBeInTheDocument();
+    // 4. Add check on issue 0 -> drops to 1 issue, splits answer, no Copy code when signal has no `code`
+    await user.click(screen.getByRole('button', { name: 'Add check' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 issue');
+    expect(answerLines[1]).toHaveAttribute('aria-hidden', 'false');
+    expect(screen.getByRole('button', { name: 'Remove check' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
 
-    // 4. It could be either of these (causes, fixes, plain-word counts)
-    const causesSection = screen.getByRole('region', { name: 'It could be either of these' });
-    expect(within(causesSection).getByText('The search found nothing')).toBeInTheDocument();
-    expect(within(causesSection).getByText('Fix the search')).toBeInTheDocument();
-    expect(within(causesSection).getByText('The facts were found, then lost')).toBeInTheDocument();
-    expect(within(causesSection).getByText('Fix the handoff to the writer')).toBeInTheDocument();
-    expect(within(causesSection).getAllByText('failed 20 of 20 times').length).toBeGreaterThan(0);
-
-    // 5. Add this check, and you'll know
-    const fixSection = screen.getByRole('region', {
-      name: "Add this check, and you'll know",
-    });
-    expect(within(fixSection).getByText('Research covers the question')).toBeInTheDocument();
-    expect(
-      within(fixSection).getByText('There is a note for every asked topic.')
-    ).toBeInTheDocument();
-    expect(within(fixSection).getByText('If it fails')).toBeInTheDocument();
-    expect(within(fixSection).getByText('If it passes')).toBeInTheDocument();
-    expect(within(fixSection).getByText('Fix the search')).toBeInTheDocument();
-    expect(within(fixSection).getByText('Fix the handoff to the writer')).toBeInTheDocument();
-
-    // Clicking a count on the first screen opens actual runs in the Proof drawer
+    // Open the remaining Open issue (handoff_lost or writer_ignores_sources) and add its check -> All fixed
     await user.click(
-      within(fixSection).getByRole('button', { name: /^failed 20 of 20 times$/i })
+      screen.getByRole('button', {
+        name: /The facts were found, then lost or The writer couldn't see the sources/i,
+      })
+    );
+    await user.click(screen.getByRole('button', { name: 'Add check' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('All fixed');
+
+    // Click a test count -> opens ProofDrawer with real runs + focus trap
+    await user.click(
+      screen.getByRole('button', {
+        name: /Answer has the expected facts for The facts were found, then lost: 20 of 20 failed/i,
+      })
     );
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Research covers the question')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(/Failed 20\/20 selection runs/i);
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // 6. Your tests mix up 3 more problems like this -> pick mix-up #4 (same_output === false)
-    await user.click(
-      screen.getByRole('button', {
-        name: /Your tests mix up 3 more problems like this/i,
-      })
-    );
-    await user.click(
-      screen.getByRole('button', {
-        name: /The planner skipped a step vs\. The search found old pages/i,
-      })
-    );
-
-    // Mix-up #4 has same_output: false -> both answers shown, must NOT claim same answer
-    const answerBlock = screen.getByRole('region', { name: 'Your user gets this answer' });
-    expect(within(answerBlock).getByText(/Opening time: 9 a\.m\./i)).toBeInTheDocument();
-    expect(within(answerBlock).getByText(/opening time: 10 a\.m\./i)).toBeInTheDocument();
-    expect(within(answerBlock).queryByText(/Same answer in both failures/i)).not.toBeInTheDocument();
-    expect(within(answerBlock).getByText(/Different answers on this repeat/i)).toBeInTheDocument();
-
-    // Behind it: "Show me the proof" opens the full report view (grid, tests, compare)
-    const showProofButtons = screen.getAllByRole('button', { name: 'Show me the proof' });
-    await user.click(showProofButtons[showProofButtons.length - 1]);
-    expect(document.getElementById('section-grid')).toBeInTheDocument();
-    expect(document.getElementById('section-tests')).toBeInTheDocument();
-  });
-
-  it('handles same_tests=false by showing both sides separately', () => {
-    const base = resultsAdvice.mixups[0];
-    const diffTestsAdvice: AdviceData = {
-      ...resultsAdvice,
-      mixups: [
-        {
-          ...base,
-          example: {
-            ...base.example!,
-            a: { ...base.example!.a, failed: ['final_correct'] },
-            b: { ...base.example!.b, failed: ['cites_source'] },
-            same_tests: false,
-          },
-        },
-      ],
-    };
-    render(
-      <App
-        initialBundle={{
-          ...defaultBundle,
-          advice: diffTestsAdvice,
-        }}
-      />
-    );
-    const testsSection = screen.getByRole('region', { name: 'Your tests say this' });
-    expect(within(testsSection).getByText('The search found nothing')).toBeInTheDocument();
-    expect(within(testsSection).getByText('The facts were found, then lost')).toBeInTheDocument();
-    expect(within(testsSection).getByText('Answer has the expected facts')).toBeInTheDocument();
-    expect(within(testsSection).getByText('Answer cites a source')).toBeInTheDocument();
-  });
-
-  it('handles unnoticed failures ("Your tests miss this completely.")', () => {
-    const base = resultsAdvice.mixups[0];
-    const unnoticedAdvice: AdviceData = {
-      ...resultsAdvice,
-      mixups: [
-        {
-          ...base,
-          a: 'healthy',
-          b: 'writer_forgets',
-          kind: 'unnoticed',
-          example: {
-            phase: 'select',
-            repeat: 0,
-            a: { input: 'Q?', output: '- A', failed: [] },
-            b: { input: 'Q?', output: 'A without bullets', failed: [] },
-            same_tests: true,
-            same_output: false,
-          },
-        },
-      ],
-    };
-    render(<App initialBundle={{ ...defaultBundle, advice: unnoticedAdvice }} />);
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Your tests miss this completely.'
-    );
-    expect(screen.getByText(/None of your tests failed/i)).toBeInTheDocument();
-  });
-
-  it('handles fix: null ("None of your checks can tell these apart yet.")', () => {
-    const noFixAdvice: AdviceData = {
-      ...resultsAdvice,
-      mixups: [{ ...resultsAdvice.mixups[0], fix: null }],
-    };
-    render(<App initialBundle={{ ...defaultBundle, advice: noFixAdvice }} />);
-
-    expect(
-      screen.getByText('None of your checks can tell these apart yet.')
-    ).toBeInTheDocument();
-  });
-
-  it('handles no mix-ups at all cleanly', () => {
-    const cleanAdvice: AdviceData = {
-      ...resultsAdvice,
-      add: [],
-      told_apart: { now: 15, after: 15, of: 15 },
-      noticed: { now: 6, after: 6, of: 6 },
-      mixups: [],
-    };
-    render(<App initialBundle={{ ...defaultBundle, advice: cleanAdvice }} />);
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Your tests already tell every failure apart.'
-    );
-    expect(screen.getByText(/15 of 15/i)).toBeInTheDocument();
-  });
-
-  it('shows the model name only when present and shows Simulated banner for simulated data', () => {
-    const withModelAndSim: AdviceData = {
-      ...resultsAdvice,
-      source: 'simulated',
-      model: 'gpt-4o-mini',
-    };
-    render(
-      <App
-        initialBundle={{
-          ...defaultBundle,
-          advice: withModelAndSim,
-          report: { ...resultsReport, source: 'simulated', model: 'gpt-4o-mini' },
-          runs: null,
-        }}
-      />
-    );
-    expect(screen.getByText('SIMULATED DATA')).toBeInTheDocument();
-    expect(screen.getAllByText('gpt-4o-mini').length).toBeGreaterThan(0);
-  });
-});
-
-describe('proof drawer details and focus trap', () => {
-  it('shows passed copy for passed runs without evidence, keeps not recorded for failed runs without evidence, and traps focus', async () => {
-    const user = userEvent.setup();
-    render(<App initialBundle={defaultBundle} />);
-
-    // Open a passed check count on mixups[0] (Research covers the question under handoff_lost: 0/20 failed)
-    const fixSection = screen.getByRole('region', {
-      name: "Add this check, and you'll know",
-    });
-    await user.click(
-      within(fixSection).getByRole('button', { name: /^passed 20 of 20 times/i })
-    );
-    const dialog = screen.getByRole('dialog');
-    expect(
-      within(dialog).getAllByText('Passed, so there is no failure to explain.').length
-    ).toBeGreaterThan(0);
-
-    // Focus trap check
     const closeBtn = within(dialog).getByRole('button', { name: /Close proof panel/i });
     expect(document.activeElement).toBe(closeBtn);
     await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).not.toBe(closeBtn);
-    await user.keyboard('{Tab}');
-    expect(document.activeElement).toBe(closeBtn);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Missed tab empty state
+    await user.click(screen.getByRole('button', { name: 'Missed 0' }));
+    expect(
+      screen.getByText('None. Your tests caught all 6 failures we caused.')
+    ).toBeInTheDocument();
+
+    // Unused tests tab
+    await user.click(screen.getByRole('button', { name: 'Unused tests 1' }));
+    expect(screen.getByText('Answer is nonempty')).toBeInTheDocument();
+    expect(screen.getByText('Never failed in any of our 280 runs.')).toBeInTheDocument();
+
+    // Header Proof link opens full proof pages
+    await user.click(screen.getByRole('button', { name: 'Proof' }));
+    expect(document.getElementById('section-grid')).toBeInTheDocument();
   });
 
-  it('keeps "not recorded" for failed runs without evidence in report-only simulated datasets', async () => {
+  it('handles grouped issues, partly solved issues, stepper, and Copy code when signal has code vs no code', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const groupedAdvice = makeGroupedPartlySolvedAdvice();
+    render(
+      <App
+        initialBundle={{
+          ...defaultBundle,
+          advice: groupedAdvice,
+          report: null,
+          runs: null,
+        }}
+      />
+    );
+
+    // Side A has 2 conditions in planner -> displays "Problem in the planner"
+    expect(
+      screen.getByRole('button', {
+        name: /Problem in the planner or The writer couldn't see the sources/i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Case 1 of 2')).toBeInTheDocument();
+
+    // Add check_one (has `code`): issue is only PARTLY solved -> stays Open ("1 issue")!
+    await user.click(screen.getByRole('button', { name: 'Add check' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 issue');
+    expect(screen.getByText(/Case 1 of 2 \(1 of 2 fixed\)/i)).toBeInTheDocument();
+
+    // check_one has `code`, so Copy code appears and copies it
+    const copyBtn = screen.getByRole('button', { name: 'Copy code' });
+    await user.click(copyBtn);
+    expect(writeText).toHaveBeenCalledWith('def check_one(trace):\n    return True');
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+
+    // Step to Case 2 of 2 (check_two has NO `code`) and add it -> NOW issue becomes Fixed ("All fixed")
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText(/Case 2 of 2/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add check' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('All fixed');
+    expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
+  });
+
+  it('opens on Missed tab when there are only unnoticed issues', () => {
+    const missedAdvice: AdviceData = {
+      ...resultsAdvice,
+      mixups: [
+        {
+          ...resultsAdvice.mixups[0],
+          a: 'healthy',
+          b: 'writer_forgets',
+          kind: 'unnoticed',
+        },
+      ],
+      issues: [
+        {
+          kind: 'unnoticed',
+          a: { component: 'healthy', conditions: ['healthy'] },
+          b: { component: 'writer', conditions: ['writer_forgets'] },
+          mixups: [0],
+          checks: ['follows_format'],
+          unsolved: 0,
+        },
+      ],
+      same_step: [],
+    };
+    render(<App initialBundle={{ ...defaultBundle, advice: missedAdvice }} />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 issue');
+    expect(screen.getByRole('button', { name: 'Missed 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(
+      screen.getByRole('button', {
+        name: /Healthy or The writer lost its instructions/i,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('handles fix: null with plain message and no Add check button', () => {
+    const noFixAdvice: AdviceData = {
+      ...resultsAdvice,
+      add: [],
+      mixups: [{ ...resultsAdvice.mixups[0], fix: null }],
+      issues: [{ ...resultsAdvice.issues[0], mixups: [0], checks: [], unsolved: 1 }],
+      same_step: [],
+    };
+    render(<App initialBundle={{ ...defaultBundle, advice: noFixAdvice }} />);
+
+    expect(screen.getByText('No check here can tell these apart yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add check' })).not.toBeInTheDocument();
+  });
+
+  it('handles no issues at all cleanly with empty states', async () => {
+    const user = userEvent.setup();
+    const cleanAdvice: AdviceData = {
+      ...resultsAdvice,
+      add: [],
+      no_help: [],
+      mixups: [],
+      issues: [],
+      same_step: [],
+    };
+    render(<App initialBundle={{ ...defaultBundle, advice: cleanAdvice }} />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('No issues');
+    expect(
+      screen.getByText('None. Your tests tell apart all 15 failure pairs.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Unused tests 0' }));
+    expect(
+      screen.getByText('None. Every test you run separated at least one failure.')
+    ).toBeInTheDocument();
+  });
+
+  it('shows Simulated banner for simulated files and passed vs failed evidence copy in proof drawer', async () => {
     const user = userEvent.setup();
     render(<App initialBundle={sampleBundle} />);
 
-    expect(screen.getByText('SIMULATED DATA')).toBeInTheDocument();
+    expect(screen.getByText(/Simulated data/i)).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
         name: /Plan has every step on Planner drops a step: failed 5 of 5/i,

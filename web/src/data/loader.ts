@@ -86,7 +86,11 @@ export function parseAdviceJson(text: string, fileName = 'advice.json'): AdviceD
       `${fileName} does not match the Prism advice.json format (expected version 1 with mixups, have, told_apart, and noticed).`
     );
   }
-  return parsed;
+  return {
+    ...parsed,
+    issues: Array.isArray(parsed.issues) ? parsed.issues : [],
+    same_step: Array.isArray(parsed.same_step) ? parsed.same_step : [],
+  };
 }
 
 export function parseReportJson(text: string, fileName = 'report.json'): ReportData {

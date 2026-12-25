@@ -2,7 +2,10 @@ import type {
   AdviceData,
   ConditionSpec,
   CountPair,
+  IssueItem,
+  IssueSide,
   Mixup,
+  MixupExampleSide,
   PairReport,
   PhaseCounts,
   ReportData,
@@ -40,36 +43,271 @@ export function conditionFix(cond: ConditionSpec | undefined, fallbackId: string
   return cond?.fix || cond?.label || fallbackId;
 }
 
-export function formatPlainFailed([failed, total]: CountPair): string {
-  return `failed ${failed} of ${total} ${total === 1 ? 'time' : 'times'}`;
+/**
+ * Trim a leading "- " when an answer is a single line.
+ */
+export function formatAnswerText(raw: string | null | undefined): string {
+  if (!raw) return 'Not recorded';
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Not recorded';
+  const lines = trimmed.split(/\r?\n/);
+  if (lines.length === 1 && lines[0].startsWith('- ')) {
+    return lines[0].slice(2);
+  }
+  return trimmed;
 }
 
-export function formatPlainPassed([failed, total]: CountPair): string {
-  const passed = total - failed;
-  return `passed ${passed} of ${total} ${total === 1 ? 'time' : 'times'}`;
+/**
+ * Label one side of an issue: use `cause` when there is one condition,
+ * or the step ("Problem in the planner") when several conditions are grouped.
+ */
+export function issueSideLabel(
+  side: IssueSide,
+  conditionMap: Map<string, ConditionSpec>
+): string {
+  if (side.conditions.length === 1) {
+    const id = side.conditions[0];
+    return conditionCause(conditionMap.get(id), id);
+  }
+  if (side.component.includes('->')) {
+    const [from, to] = side.component.split('->');
+    return `Problem between ${from} and ${to}`;
+  }
+  return `Problem in the ${side.component}`;
 }
 
-export interface FixBranchInfo {
-  conditionId: string;
-  counts: PhaseCounts;
+export function buildSolvesLookup(advice: AdviceData): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  for (const item of advice.add) {
+    const set = new Set<string>();
+    for (const [a, b] of item.solves) {
+      set.add(canonicalPairKey(a, b));
+    }
+    map.set(item.check, set);
+  }
+  return map;
 }
 
-export function resolveFixBranches(mixup: Mixup): {
-  onFail: FixBranchInfo;
-  onPass: FixBranchInfo;
-} | null {
-  if (!mixup.fix) return null;
-  const { if_fails, if_passes, a, b } = mixup.fix;
+export function isMixupSolved(
+  mixup: Mixup,
+  addedChecks: Set<string>,
+  solvesLookup: Map<string, Set<string>>
+): boolean {
+  const key = canonicalPairKey(mixup.a, mixup.b);
+  for (const ck of addedChecks) {
+    if (solvesLookup.get(ck)?.has(key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface IssueProgress {
+  solvedCount: number;
+  totalCount: number;
+  isFixed: boolean;
+}
+
+/**
+ * An issue is Fixed only when every mix-up in it is solved, using `add[].solves`.
+ */
+export function getIssueProgress(
+  issue: IssueItem,
+  advice: AdviceData,
+  addedChecks: Set<string>,
+  solvesLookup: Map<string, Set<string>>
+): IssueProgress {
+  let solvedCount = 0;
+  for (const idx of issue.mixups) {
+    const m = advice.mixups[idx];
+    if (m && isMixupSolved(m, addedChecks, solvesLookup)) {
+      solvedCount += 1;
+    }
+  }
+  const totalCount = issue.mixups.length;
   return {
-    onFail: {
-      conditionId: if_fails,
-      counts: if_fails === mixup.a ? a : b,
-    },
-    onPass: {
-      conditionId: if_passes,
-      counts: if_passes === mixup.a ? a : b,
-    },
+    solvedCount,
+    totalCount,
+    isFixed: totalCount > 0 && solvedCount === totalCount,
   };
+}
+
+export interface OrientedMixup {
+  swapped: boolean;
+  condA: string;
+  condB: string;
+  exampleA: MixupExampleSide | null;
+  exampleB: MixupExampleSide | null;
+}
+
+/**
+ * Align a mix-up's two sides to the issue's `a` (red) and `b` (cyan) sides.
+ */
+export function orientMixupForIssue(issue: IssueItem, mixup: Mixup): OrientedMixup {
+  const swapped =
+    issue.b.conditions.includes(mixup.a) && issue.a.conditions.includes(mixup.b);
+  return {
+    swapped,
+    condA: swapped ? mixup.b : mixup.a,
+    condB: swapped ? mixup.a : mixup.b,
+    exampleA: mixup.example ? (swapped ? mixup.example.b : mixup.example.a) : null,
+    exampleB: mixup.example ? (swapped ? mixup.example.a : mixup.example.b) : null,
+  };
+}
+
+export interface ActiveCheckInfo {
+  checkId: string;
+  isAdded: boolean;
+  failCondId: string | null;
+  passCondId: string | null;
+  failCounts: PhaseCounts | null;
+  passCounts: PhaseCounts | null;
+}
+
+export function getActiveCheckForMixup(
+  mixup: Mixup,
+  advice: AdviceData,
+  addedChecks: Set<string>,
+  solvesLookup: Map<string, Set<string>>,
+  report: ReportData | null
+): ActiveCheckInfo | null {
+  const key = canonicalPairKey(mixup.a, mixup.b);
+  const defaultCheck = mixup.fix?.check ?? null;
+
+  // Prefer default check if added; otherwise check if another added check solves this mix-up.
+  let activeId: string | null = null;
+  let isAdded = false;
+
+  if (defaultCheck && addedChecks.has(defaultCheck)) {
+    activeId = defaultCheck;
+    isAdded = true;
+  } else {
+    for (const item of advice.add) {
+      if (addedChecks.has(item.check) && solvesLookup.get(item.check)?.has(key)) {
+        activeId = item.check;
+        isAdded = true;
+        break;
+      }
+    }
+    if (!activeId && defaultCheck) {
+      activeId = defaultCheck;
+      isAdded = false;
+    }
+  }
+
+  if (!activeId) return null;
+
+  if (mixup.fix && activeId === mixup.fix.check) {
+    const { if_fails, if_passes, a, b } = mixup.fix;
+    return {
+      checkId: activeId,
+      isAdded,
+      failCondId: if_fails,
+      passCondId: if_passes,
+      failCounts: if_fails === mixup.a ? a : b,
+      passCounts: if_passes === mixup.a ? a : b,
+    };
+  }
+
+  // Solved by another check in add[] (e.g., handoff_notes solving research_empty vs handoff_lost).
+  // Derive fail/pass orientation from report.tests if available.
+  const testRow = report?.tests.find((t) => t.id === activeId);
+  if (testRow) {
+    const countA = testRow.fired[mixup.a];
+    const countB = testRow.fired[mixup.b];
+    if (countA && countB) {
+      const rateA = failureRate(countA);
+      const rateB = failureRate(countB);
+      const aFails = rateA >= rateB;
+      return {
+        checkId: activeId,
+        isAdded,
+        failCondId: aFails ? mixup.a : mixup.b,
+        passCondId: aFails ? mixup.b : mixup.a,
+        failCounts: { select: aFails ? countA : countB, fresh: aFails ? countA : countB },
+        passCounts: { select: aFails ? countB : countA, fresh: aFails ? countB : countA },
+      };
+    }
+  }
+
+  return {
+    checkId: activeId,
+    isAdded,
+    failCondId: null,
+    passCondId: null,
+    failCounts: null,
+    passCounts: null,
+  };
+}
+
+export function getCheckImpactText(
+  checkId: string,
+  advice: AdviceData,
+  solvesLookup: Map<string, Set<string>>
+): string {
+  const solvedPairs = solvesLookup.get(checkId);
+  if (!solvedPairs || solvedPairs.size === 0) return '';
+
+  let fullIssues = 0;
+  let touchedIssues = 0;
+  let solvedCases = 0;
+
+  for (const issue of advice.issues) {
+    let inThisIssue = 0;
+    for (const idx of issue.mixups) {
+      const m = advice.mixups[idx];
+      if (m && solvedPairs.has(canonicalPairKey(m.a, m.b))) {
+        inThisIssue += 1;
+      }
+    }
+    if (inThisIssue > 0) {
+      touchedIssues += 1;
+      solvedCases += inThisIssue;
+      if (inThisIssue === issue.mixups.length) {
+        fullIssues += 1;
+      }
+    }
+  }
+
+  if (touchedIssues === 0) return '';
+  if (fullIssues === touchedIssues) {
+    return `Fixes ${fullIssues} ${fullIssues === 1 ? 'issue' : 'issues'}`;
+  }
+  if (fullIssues > 0) {
+    return `Fixes ${fullIssues} ${fullIssues === 1 ? 'issue' : 'issues'}, helps with ${touchedIssues - fullIssues} more`;
+  }
+  return `Helps with ${touchedIssues} ${touchedIssues === 1 ? 'issue' : 'issues'} (${solvedCases} ${solvedCases === 1 ? 'case' : 'cases'})`;
+}
+
+export function getUnusedTestSummary(
+  signalId: string,
+  runs: RunsData | null,
+  report: ReportData | null
+): string {
+  if (runs && runs.runs.length > 0) {
+    const total = runs.runs.length;
+    const failed = runs.runs.filter((r) => r.fired[signalId] === true).length;
+    if (failed === 0) {
+      return `Never failed in any of our ${total} runs.`;
+    }
+    return `Failed ${failed} of ${total} runs, but separated none of the failures we tried.`;
+  }
+  const testRow = report?.tests.find((t) => t.id === signalId);
+  if (testRow) {
+    let failed = 0;
+    let total = 0;
+    for (const [f, n] of Object.values(testRow.fired)) {
+      failed += f;
+      total += n;
+    }
+    if (total > 0) {
+      if (failed === 0) {
+        return `Never failed in any of our ${total} selection runs.`;
+      }
+      return `Failed ${failed} of ${total} selection runs, but separated none of the failures we tried.`;
+    }
+  }
+  return 'Separated none of the failures we tried.';
 }
 
 export interface ResolvedPair {

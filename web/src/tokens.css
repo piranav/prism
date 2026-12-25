@@ -1,119 +1,69 @@
 /*
- * Prism design tokens.
+ * Prism design tokens (matching design/issues.html).
  *
- * All colors, typography, spacing, borders, and corners live in this single file
- * so a visual direction can be dropped in by editing tokens and component styles.
+ * Red and cyan only ever represent the two causes.
+ * The split-answer colors (#E5533D + #1AACC2) add up to exact white (#FFFFFF)
+ * under mix-blend-mode: plus-lighter. Do not change one without the other.
  */
 
 :root {
-  /* Colors: plain neutral baseline */
-  --color-bg: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f7f7f7;
-  --color-surface-muted: #efefef;
-  --color-surface-hover: #f2f2f2;
-  --color-topbar-bg: rgba(255, 255, 255, 0.96);
-  --color-backdrop: rgba(0, 0, 0, 0.35);
-  --color-drop-overlay: rgba(255, 255, 255, 0.92);
+  /* Core palette */
+  --bg: #0a0a0b;
+  --text: #f2f1ee;
+  --text-secondary: #c9c8c4;
+  --text-quiet: #a9a8a4;
 
-  --color-border: #dcdcdc;
-  --color-border-strong: #999999;
-  --color-border-subtle: #ebebeb;
+  /* Hairlines */
+  --line-outer: #34343a;
+  --line-inner: #242428;
 
-  --color-text: #111111;
-  --color-text-secondary: #444444;
-  --color-text-muted: #666666;
+  /* Cause colors (ONLY for the two causes, never for status/links/decoration) */
+  --cause-a: #ef6a55;
+  --cause-b: #22b8cf;
 
-  /* Accent (plain dark neutral until a visual style is chosen) */
-  --color-accent: #111111;
-  --color-accent-hover: #333333;
-  --color-accent-contrast: #ffffff;
-  --color-accent-bg: #f3f3f3;
-  --color-accent-border: #555555;
-  --color-focus-ring: #111111;
+  /* Split-answer additive pair (#E5533D + #1AACC2 = #FFFFFF) */
+  --split-a: #e5533d;
+  --split-b: #1aacc2;
 
-  /* Status tokens (always paired with iconography and border style) */
-  --color-ok-text: #1f4d2e;
-  --color-ok-bg: #f4f9f5;
-  --color-ok-border: #8db59a;
+  /* Heatmap neutral grayscale ramp (no third color) */
+  --heat-0-bg: #0a0a0b;
+  --heat-0-text: #a9a8a4;
+  --heat-1-bg: #161619;
+  --heat-1-text: #c9c8c4;
+  --heat-2-bg: #26262b;
+  --heat-2-text: #f2f1ee;
+  --heat-3-bg: #45454d;
+  --heat-3-text: #f2f1ee;
+  --heat-4-bg: #7a7a84;
+  --heat-4-text: #0a0a0b;
+  --heat-5-bg: #f2f1ee;
+  --heat-5-text: #0a0a0b;
 
-  --color-warn-text: #6b4500;
-  --color-warn-bg: #fdf8ee;
-  --color-warn-border: #c29545;
+  /* Overlays */
+  --backdrop: rgba(10, 10, 11, 0.72);
+  --drop-overlay: rgba(10, 10, 11, 0.92);
 
-  --color-danger-text: #7a1f1f;
-  --color-danger-bg: #fdf4f4;
-  --color-danger-border: #c78b8b;
+  /* Typography: Hanken Grotesk only */
+  --font-sans: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
 
-  --color-neutral-text: #3f464d;
-  --color-neutral-bg: #f4f5f6;
-  --color-neutral-border: #a6aeb5;
+  --size-count: clamp(48px, 6.7vw, 86px);
+  --size-answer: clamp(28px, 4.2vw, 52px);
+  --size-cause: 22px;
+  --size-brand: 18px;
+  --size-text: 17px;
+  --size-meta: 16px;
+  --size-small: 15px;
 
-  /* Heatmap grayscale ramp (0 = never failed, 5 = always failed) */
-  --color-heat-0-bg: #ffffff;
-  --color-heat-0-text: #777777;
-  --color-heat-1-bg: #ebebeb;
-  --color-heat-1-text: #222222;
-  --color-heat-2-bg: #d1d1d1;
-  --color-heat-2-text: #111111;
-  --color-heat-3-bg: #8c8c8c;
-  --color-heat-3-text: #ffffff;
-  --color-heat-4-bg: #4d4d4d;
-  --color-heat-4-text: #ffffff;
-  --color-heat-5-bg: #1c1c1c;
-  --color-heat-5-text: #ffffff;
-
-  /* Typography */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
-    Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --text-2xs: 0.7rem;
-  --text-xs: 0.78rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-md: 1.125rem;
-  --text-lg: 1.35rem;
-  --text-xl: 1.75rem;
-  --text-2xl: clamp(1.65rem, 3.2vw, 2.35rem);
-
-  --leading-tight: 1.2;
-  --leading-snug: 1.35;
-  --leading-normal: 1.55;
-
+  --weight-light: 300;
   --weight-normal: 400;
   --weight-medium: 500;
-  --weight-semibold: 600;
-  --weight-bold: 700;
 
-  --tracking-tight: -0.02em;
-  --tracking-wide: 0.08em;
-
-  /* Spacing scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-
-  --container-max: 1120px;
-  --story-max: 820px;
-  --drawer-max: 640px;
-
-  /* Corners */
+  /* Corners & motion */
+  --radius-btn: 2px;
   --radius-none: 0px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-pill: 999px;
+  --split-transition: transform 1000ms cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Borders & motion */
-  --border-thin: 1px;
-  --border-medium: 1.5px;
-  --border-thick: 3px;
-  --transition-fast: 120ms ease;
+  /* Layout */
+  --page-max: 1200px;
+  --drawer-max: 640px;
 }
