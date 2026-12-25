@@ -6,13 +6,23 @@ import {
   getSignalMap,
   getTestMap,
 } from '../data/analysis';
-import type { ProofTarget, ReportData, RunPhase, RunRecord, RunsData } from '../data/types';
+import type {
+  ConditionSpec,
+  ProofTarget,
+  ReportData,
+  RunPhase,
+  RunRecord,
+  RunsData,
+  SignalSpec,
+} from '../data/types';
 
 interface ProofDrawerProps {
   target: ProofTarget | null;
-  report: ReportData;
+  conditions: ConditionSpec[];
+  signals: SignalSpec[];
+  report: ReportData | null;
   runs: RunsData | null;
-  runsMismatchWarning: string | null;
+  warnings: string[];
   onClose: () => void;
   onChangeTarget: (next: ProofTarget) => void;
   onRequestLoadFiles: () => void;
@@ -40,7 +50,6 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   ].join(', ');
 
   return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((el) => {
-    // Skip elements hidden inside a closed <details> (except the <summary> itself)
     const closedDetails = el.closest('details:not([open])');
     if (closedDetails) {
       const summary = el.closest('summary');
@@ -54,9 +63,11 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 
 export function ProofDrawer({
   target,
+  conditions,
+  signals,
   report,
   runs,
-  runsMismatchWarning,
+  warnings,
   onClose,
   onChangeTarget,
   onRequestLoadFiles,
@@ -137,9 +148,9 @@ export function ProofDrawer({
     };
   }, [isOpen, onClose]);
 
-  const conditionMap = useMemo(() => getConditionMap(report), [report]);
-  const signalMap = useMemo(() => getSignalMap(report), [report]);
-  const testMap = useMemo(() => getTestMap(report), [report]);
+  const conditionMap = useMemo(() => getConditionMap({ conditions }), [conditions]);
+  const signalMap = useMemo(() => getSignalMap({ signals }), [signals]);
+  const testMap = useMemo(() => (report ? getTestMap(report) : new Map()), [report]);
 
   const cellRuns = useMemo(() => {
     if (!target) return null;
@@ -176,139 +187,112 @@ export function ProofDrawer({
       >
         <div className="proof-drawer__header">
           <div>
-            <div className="section-eyebrow">
-              <span className="section-num">06</span>
-              <span>THE PROOF</span>
-            </div>
             <h2 id="proof-drawer-title" className="proof-drawer__title">
               {signal?.label ?? target.signalId}
             </h2>
             <p className="proof-drawer__subtitle">
-              Under <strong>{condition?.label ?? target.conditionId}</strong>
+              {condition?.label ?? target.conditionId}
             </p>
           </div>
 
           <button
             ref={closeBtnRef}
             type="button"
-            className="ghost-btn"
+            className="header-link"
             onClick={onClose}
             aria-label="Close proof panel"
           >
-            Close ✕
+            Close
           </button>
         </div>
 
         <div className="proof-drawer__body">
-          <div className="proof-context-box">
-            {signal?.checks && (
-              <div>
-                <span className="proof-context-box__label">What the test checks:</span>{' '}
-                <span>{signal.checks}</span>
-              </div>
-            )}
-            {condition?.what_we_did && (
-              <div>
-                <span className="proof-context-box__label">What we did in this condition:</span>{' '}
-                <span>{condition.what_we_did}</span>
-              </div>
-            )}
+          <div className="proof-context">
+            {signal?.checks && <p>Checks: {signal.checks}</p>}
+            {condition?.what_we_did && <p>Condition: {condition.what_we_did}</p>}
           </div>
 
           {compareCondition && (
             <div className="proof-switch-row">
-              <span className="proof-switch-row__label">Viewing runs for:</span>
-              <div className="segmented-control" role="group" aria-label="Switch compared condition">
-                <button
-                  type="button"
-                  className="segmented-btn segmented-btn--active"
-                  aria-pressed="true"
-                >
-                  {condition?.label ?? target.conditionId}
-                </button>
-                <button
-                  type="button"
-                  className="segmented-btn"
-                  aria-pressed="false"
-                  onClick={() =>
-                    onChangeTarget({
-                      conditionId: compareCondition.id,
-                      signalId: target.signalId,
-                      compareConditionId: target.conditionId,
-                      preferredPhase: activePhase,
-                    })
-                  }
-                >
-                  Switch to {compareCondition.label}
-                </button>
-              </div>
+              <span className="proof-meta">Showing {condition?.label ?? target.conditionId}</span>
+              <button
+                type="button"
+                className="header-link"
+                onClick={() =>
+                  onChangeTarget({
+                    conditionId: compareCondition.id,
+                    signalId: target.signalId,
+                    compareConditionId: target.conditionId,
+                    preferredPhase: activePhase,
+                  })
+                }
+              >
+                Switch to {compareCondition.label}
+              </button>
             </div>
           )}
 
-          {runsMismatchWarning && (
-            <div className="callout callout--shaky" role="alert">
-              <span className="callout__icon" aria-hidden="true">⚠</span>
-              <div>{runsMismatchWarning}</div>
-            </div>
+          {warnings.length > 0 && (
+            <p className="proof-warning" role="alert">
+              {warnings.join(' ')}
+            </p>
           )}
 
           {!runs ? (
             <div className="proof-empty">
-              <p className="proof-empty__title">Raw runs (runs.json) are not loaded.</p>
+              <p>Raw runs (runs.json) are not loaded.</p>
               {reportSelectCount && (
-                <p className="mono">
-                  Report count on selection runs: {formatCount(reportSelectCount)} failed.
+                <p className="proof-meta">
+                  Selection runs: {formatCount(reportSelectCount)} failed.
                 </p>
               )}
-              <p>
-                Load the matching <code>runs.json</code> file to inspect each individual run, its
-                test evidence, and its agent steps.
-              </p>
-              <button type="button" className="primary-btn" onClick={onRequestLoadFiles}>
+              <button
+                type="button"
+                className="issue-action-btn issue-action-btn--add"
+                onClick={onRequestLoadFiles}
+              >
                 Load runs.json
               </button>
             </div>
           ) : (
             <>
               <div className="proof-phase-bar">
-                <div className="segmented-control" role="tablist" aria-label="Run phase">
+                <div className="proof-phase-tabs" role="tablist" aria-label="Run phase">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activePhase === 'select'}
-                    className={`segmented-btn ${activePhase === 'select' ? 'segmented-btn--active' : ''}`}
+                    className={`issues-tab ${activePhase === 'select' ? 'issues-tab--active' : ''}`}
                     onClick={() => setPhaseTab('select')}
                   >
-                    Selection runs ({cellRuns?.selectRuns.length ?? 0})
+                    Selection ({cellRuns?.selectRuns.length ?? 0})
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={activePhase === 'fresh'}
                     disabled={!hasFreshRuns}
-                    className={`segmented-btn ${activePhase === 'fresh' ? 'segmented-btn--active' : ''}`}
+                    className={`issues-tab ${activePhase === 'fresh' ? 'issues-tab--active' : ''}`}
                     onClick={() => setPhaseTab('fresh')}
                   >
-                    Fresh runs ({cellRuns?.freshRuns.length ?? 0})
+                    Fresh ({cellRuns?.freshRuns.length ?? 0})
                   </button>
                 </div>
 
-                <div className="proof-tally mono">
-                  Failed <strong>{visibleFired}/{visibleRuns.length}</strong>{' '}
+                <div className="proof-meta">
+                  Failed {visibleFired}/{visibleRuns.length}{' '}
                   {activePhase === 'fresh' ? 'fresh' : 'selection'} runs
                 </div>
               </div>
 
               {!hasFreshRuns && (
-                <p className="proof-no-fresh-note">
+                <p className="proof-meta">
                   No fresh runs exist in the loaded runs.json for this condition.
                 </p>
               )}
 
               {visibleRuns.length === 0 ? (
-                <div className="proof-empty">
-                  <p>No recorded runs found for this condition in the loaded runs.json.</p>
-                </div>
+                <p className="proof-meta">No runs found for this condition.</p>
               ) : (
                 <div className="run-list">
                   {visibleRuns.map((run) => {
@@ -321,39 +305,31 @@ export function ProofDrawer({
                     const hasEvidence =
                       rawEvidence !== undefined && rawEvidence !== null && rawEvidence !== '';
                     const hasTrace = Array.isArray(run.trace) && run.trace.length > 0;
-                    const otherFiredSignals = report.signals.filter(
+                    const otherFiredSignals = signals.filter(
                       (s) => s.id !== target.signalId && run.fired[s.id] === true
                     );
 
                     return (
-                      <article
-                        key={`${run.phase}-${run.repeat}`}
-                        className={`run-card ${fired ? 'run-card--fired' : 'run-card--passed'}`}
-                      >
-                        <div className="run-card__head">
-                          <span className="run-card__id mono">
-                            {run.phase === 'fresh' ? 'Fresh' : 'Selection'} run · repeat #{run.repeat}
+                      <article key={`${run.phase}-${run.repeat}`} className="run-row">
+                        <div className="run-row__head">
+                          <span className="proof-meta">
+                            {run.phase === 'fresh' ? 'Fresh' : 'Selection'} run #{run.repeat}
                           </span>
-                          <span
-                            className={`run-outcome ${
-                              fired ? 'run-outcome--fired' : 'run-outcome--passed'
-                            }`}
-                          >
-                            <span aria-hidden="true">{fired ? '✕' : '✓'}</span>
-                            <span>{fired ? 'Test failed (alarm raised)' : 'Test passed (no alarm)'}</span>
+                          <span className="run-row__status">
+                            {fired ? 'Failed' : 'Passed'}
                           </span>
                         </div>
 
                         <div className="run-block">
-                          <div className="run-block__label">Test evidence</div>
+                          <div className="run-block__label">Evidence</div>
                           {hasEvidence ? (
                             <pre className="run-code">{formatUnknownValue(rawEvidence)}</pre>
                           ) : fired ? (
-                            <p className="not-recorded">
+                            <p className="proof-meta">
                               Test evidence was not recorded for this run.
                             </p>
                           ) : (
-                            <p className="not-recorded">
+                            <p className="proof-meta">
                               Passed, so there is no failure to explain.
                             </p>
                           )}
@@ -366,16 +342,14 @@ export function ProofDrawer({
                               {run.trace!.map((step, idx) => (
                                 <li key={idx} className="trace-step">
                                   <div className="trace-step__head">
-                                    <span className="trace-step__num mono">Step {idx + 1}</span>
-                                    {step.component && (
-                                      <span className="trace-step__comp mono">
-                                        {step.component}
-                                      </span>
-                                    )}
+                                    <span>
+                                      Step {idx + 1}
+                                      {step.component ? ` · ${step.component}` : ''}
+                                    </span>
                                   </div>
                                   {step.input !== undefined && (
                                     <div className="trace-step__io">
-                                      <span className="trace-step__io-label">Input</span>
+                                      <span className="proof-meta">Input</span>
                                       <pre className="run-code">
                                         {formatUnknownValue(step.input)}
                                       </pre>
@@ -383,7 +357,7 @@ export function ProofDrawer({
                                   )}
                                   {step.output !== undefined && (
                                     <div className="trace-step__io">
-                                      <span className="trace-step__io-label">Output</span>
+                                      <span className="proof-meta">Output</span>
                                       <pre className="run-code">
                                         {formatUnknownValue(step.output)}
                                       </pre>
@@ -393,7 +367,7 @@ export function ProofDrawer({
                               ))}
                             </ol>
                           ) : (
-                            <p className="not-recorded">
+                            <p className="proof-meta">
                               Agent steps were not recorded for this run.
                             </p>
                           )}
@@ -404,7 +378,7 @@ export function ProofDrawer({
                             Other tests in this run ({otherFiredSignals.length} also failed)
                           </summary>
                           <ul className="run-other-signals__list">
-                            {report.signals
+                            {signals
                               .filter((s) => s.id !== target.signalId)
                               .map((s) => {
                                 const didFire = run.fired[s.id] === true;
@@ -423,12 +397,8 @@ export function ProofDrawer({
                                     >
                                       {s.label}
                                     </button>
-                                    <span
-                                      className={`mono ${
-                                        didFire ? 'text-fired' : 'text-passed'
-                                      }`}
-                                    >
-                                      {didFire ? '✕ failed' : '✓ passed'}
+                                    <span className="proof-meta">
+                                      {didFire ? 'Failed' : 'Passed'}
                                     </span>
                                   </li>
                                 );

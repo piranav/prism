@@ -43,19 +43,6 @@ export function SystemSection({
     [system.components, system.links]
   );
 
-  const getBreakIssueCounts = (breaks: ConditionSpec[]) => {
-    const ids = new Set(breaks.map((b) => b.id));
-    let confused = 0;
-    let shaky = 0;
-    for (const p of pairs) {
-      if (ids.has(p.a) || ids.has(p.b)) {
-        if (p.status === 'confused') confused += 1;
-        if (p.status === 'shaky') shaky += 1;
-      }
-    }
-    return { confused, shaky };
-  };
-
   const toggleTarget = (target: string) => {
     onSelectTarget(selectedTarget === target ? null : target);
   };
@@ -77,9 +64,9 @@ export function SystemSection({
     if (selectedTarget === '__unmapped__') return 'System-wide breaks';
     if (selectedTarget.includes('->')) {
       const [from, to] = selectedTarget.split('->');
-      return `Link: ${from} → ${to}`;
+      return `Link: ${from} to ${to}`;
     }
-    return `Agent: ${selectedTarget}`;
+    return `Step: ${selectedTarget}`;
   }, [selectedTarget]);
 
   const getAttentionPairsForBreak = (condId: string): PairReport[] =>
@@ -89,37 +76,19 @@ export function SystemSection({
 
   const renderComponentButton = (comp: string) => {
     const breaks = groups.byComponent.get(comp) ?? [];
-    const issues = getBreakIssueCounts(breaks);
     const active = selectedTarget === comp;
     return (
       <button
         key={comp}
         type="button"
-        className={`sys-node ${active ? 'sys-node--selected' : ''} ${
-          issues.confused > 0 ? 'sys-node--has-confused' : issues.shaky > 0 ? 'sys-node--has-shaky' : ''
-        }`}
+        className={`sys-node ${active ? 'sys-node--selected' : ''}`}
         aria-pressed={active}
         onClick={() => toggleTarget(comp)}
       >
-        <span className="sys-node__kind">AGENT</span>
         <span className="sys-node__name">{comp}</span>
-        <span className="sys-node__meta mono">
+        <span className="sys-node__meta">
           {breaks.length} {breaks.length === 1 ? 'break' : 'breaks'}
         </span>
-        {(issues.confused > 0 || issues.shaky > 0) && (
-          <span className="sys-node__flags">
-            {issues.confused > 0 && (
-              <span className="mini-flag mini-flag--confused" title="Has confused pair">
-                ⊘ {issues.confused}
-              </span>
-            )}
-            {issues.shaky > 0 && (
-              <span className="mini-flag mini-flag--shaky" title="Has shaky pair">
-                ⚠ {issues.shaky}
-              </span>
-            )}
-          </span>
-        )}
       </button>
     );
   };
@@ -127,7 +96,6 @@ export function SystemSection({
   const renderLinkButton = (from: string, to: string, inline: boolean) => {
     const id = linkId(from, to);
     const breaks = groups.byLink.get(id) ?? [];
-    const issues = getBreakIssueCounts(breaks);
     const active = selectedTarget === id;
     return (
       <button
@@ -135,60 +103,42 @@ export function SystemSection({
         type="button"
         className={`sys-link ${inline ? 'sys-link--inline' : ''} ${
           active ? 'sys-link--selected' : ''
-        } ${
-          issues.confused > 0
-            ? 'sys-link--has-confused'
-            : issues.shaky > 0
-              ? 'sys-link--has-shaky'
-              : ''
         }`}
         aria-pressed={active}
         aria-label={`Link from ${from} to ${to}, ${breaks.length} ${breaks.length === 1 ? 'break' : 'breaks'}`}
         onClick={() => toggleTarget(id)}
       >
         <span className="sys-link__arrow" aria-hidden="true">
-          {inline ? '──▶' : `${from} → ${to}`}
+          {inline ? '→' : `${from} → ${to}`}
         </span>
-        <span className="sys-link__count mono">
+        <span className="sys-link__count">
           {breaks.length} {breaks.length === 1 ? 'break' : 'breaks'}
         </span>
-        {(issues.confused > 0 || issues.shaky > 0) && (
-          <span className="sys-node__flags">
-            {issues.confused > 0 && (
-              <span className="mini-flag mini-flag--confused">⊘ {issues.confused}</span>
-            )}
-            {issues.shaky > 0 && (
-              <span className="mini-flag mini-flag--shaky">⚠ {issues.shaky}</span>
-            )}
-          </span>
-        )}
       </button>
     );
   };
 
   return (
-    <section id="section-system" className="instrument-section" aria-labelledby="heading-system">
-      <div className="section-header-row">
+    <section id="section-system" className="proof-section" aria-labelledby="heading-system">
+      <div className="proof-section__header">
         <div>
-          <div className="section-eyebrow">
-            <span className="section-num">02</span>
-            <span>THE SYSTEM</span>
-          </div>
-          <h2 id="heading-system" className="section-title">
-            Agents and handoffs we broke on purpose
+          <h2 id="heading-system" className="proof-heading">
+            System steps and handoffs
           </h2>
-          <p className="section-lead">
-            Select any agent or link to inspect the breaks attached to it and highlight its columns in the grid below.
+          <p className="proof-lead">
+            Select a step or link to see its breaks and highlight its columns in the grid.
           </p>
         </div>
 
         <button
           type="button"
-          className={`ghost-btn ${selectedTarget === '__all__' ? 'ghost-btn--active' : ''}`}
+          className="header-link"
           aria-pressed={selectedTarget === '__all__'}
           onClick={() => toggleTarget('__all__')}
         >
-          {selectedTarget === '__all__' ? 'Hide break list' : `Show all ${report.conditions.length - 1} breaks`}
+          {selectedTarget === '__all__'
+            ? 'Hide break list'
+            : `Show all ${report.conditions.length - 1} breaks`}
         </button>
       </div>
 
@@ -210,10 +160,7 @@ export function SystemSection({
             </div>
             {system.links.length > 0 && (
               <div className="system-links-strip">
-                <span className="system-links-strip__label">Links</span>
-                <div className="system-links-strip__items">
-                  {system.links.map(([from, to]) => renderLinkButton(from, to, false))}
-                </div>
+                {system.links.map(([from, to]) => renderLinkButton(from, to, false))}
               </div>
             )}
           </div>
@@ -223,97 +170,86 @@ export function SystemSection({
           <div className="system-unmapped">
             <button
               type="button"
-              className={`ghost-btn ${selectedTarget === '__unmapped__' ? 'ghost-btn--active' : ''}`}
+              className="header-link"
               aria-pressed={selectedTarget === '__unmapped__'}
               onClick={() => toggleTarget('__unmapped__')}
             >
-              System-wide / other breaks ({groups.unmapped.length})
+              Other breaks ({groups.unmapped.length})
             </button>
           </div>
         )}
       </div>
 
-      {selectedTarget ? (
+      {selectedTarget && (
         <div className="system-detail" role="region" aria-label={activeTargetLabel}>
           <div className="system-detail__header">
-            <div>
-              <h3 className="system-detail__title">{activeTargetLabel}</h3>
-              <p className="system-detail__count mono">
-                {activeBreaks.length} {activeBreaks.length === 1 ? 'break' : 'breaks'} tested here
-              </p>
-            </div>
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => onSelectTarget(null)}
-            >
-              Clear selection
+            <h3 className="proof-subheading">
+              {activeTargetLabel} ({activeBreaks.length})
+            </h3>
+            <button type="button" className="header-link" onClick={() => onSelectTarget(null)}>
+              Clear
             </button>
           </div>
 
           {activeBreaks.length === 0 ? (
-            <p className="empty-note">No breaks were injected on this part of the system.</p>
+            <p className="proof-meta">No breaks were injected here.</p>
           ) : (
-            <div className="break-card-grid">
+            <div className="break-list">
               {activeBreaks.map((brk) => {
-                const noticeResolved = findPair(report, 'healthy', brk.id);
-                const noticePair = noticeResolved?.pair;
+                const noticePair = findPair(report, 'healthy', brk.id)?.pair;
                 const attentionPairs = getAttentionPairsForBreak(brk.id);
                 return (
-                  <article key={brk.id} className="break-card">
-                    <div className="break-card__top">
-                      <h4 className="break-card__name">{brk.label}</h4>
+                  <article key={brk.id} className="break-row">
+                    <div className="break-row__head">
+                      <h4 className="break-row__name">{brk.label}</h4>
                       {noticePair && (
                         <PairStatusBadge status={noticePair.status} kind="notice" compact />
                       )}
                     </div>
-                    <p className="break-card__desc">{brk.what_we_did}</p>
+                    <p className="break-row__desc">{brk.what_we_did}</p>
 
-                    {noticePair && (
-                      <div className="break-card__evidence">
-                        <span className="break-card__evidence-label">vs Healthy:</span>
-                        <button
-                          type="button"
-                          className="count-chip mono"
-                          onClick={() =>
-                            onOpenProof({
-                              conditionId: brk.id,
-                              signalId: noticePair.evidence.signal,
-                              compareConditionId: 'healthy',
-                              preferredPhase: 'select',
-                            })
-                          }
-                          title="Inspect the runs behind this count"
-                        >
-                          {formatCount(noticePair.evidence.select.b)} failed
-                        </button>
-                        {noticePair.evidence.fresh && (
+                    <div className="break-row__meta">
+                      {noticePair && (
+                        <>
                           <button
                             type="button"
-                            className="count-chip count-chip--subtle mono"
+                            className="inline-link"
                             onClick={() =>
                               onOpenProof({
                                 conditionId: brk.id,
                                 signalId: noticePair.evidence.signal,
                                 compareConditionId: 'healthy',
-                                preferredPhase: 'fresh',
+                                preferredPhase: 'select',
                               })
                             }
-                            title="Inspect the fresh runs behind this count"
                           >
-                            fresh: {formatCount(noticePair.evidence.fresh.b)}
+                            {formatCount(noticePair.evidence.select.b)} failed
                           </button>
-                        )}
-                      </div>
-                    )}
+                          {noticePair.evidence.fresh && (
+                            <button
+                              type="button"
+                              className="inline-link"
+                              onClick={() =>
+                                onOpenProof({
+                                  conditionId: brk.id,
+                                  signalId: noticePair.evidence.signal,
+                                  compareConditionId: 'healthy',
+                                  preferredPhase: 'fresh',
+                                })
+                              }
+                            >
+                              fresh: {formatCount(noticePair.evidence.fresh.b)}
+                            </button>
+                          )}
+                        </>
+                      )}
 
-                    <div className="break-card__actions">
                       <button
                         type="button"
                         className="inline-link"
                         onClick={() => onComparePair('healthy', brk.id)}
                       >
-                        Compare with Healthy →
+                        Compare with Healthy
                       </button>
 
                       {attentionPairs
@@ -325,10 +261,10 @@ export function SystemSection({
                             <button
                               key={`${p.a}-${p.b}`}
                               type="button"
-                              className="inline-link inline-link--attention"
+                              className="inline-link"
                               onClick={() => onComparePair(p.a, p.b)}
                             >
-                              {p.status === 'shaky' ? '⚠ Shaky' : '⊘ Confused'} vs {otherLabel} →
+                              {p.status === 'shaky' ? 'Shaky' : "Can't tell apart"} vs {otherLabel}
                             </button>
                           );
                         })}
@@ -339,10 +275,6 @@ export function SystemSection({
             </div>
           )}
         </div>
-      ) : (
-        <p className="system-hint">
-          Click any agent or link above to see its breaks.
-        </p>
       )}
     </section>
   );

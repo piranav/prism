@@ -1,0 +1,69 @@
+/*
+ * Prism design tokens (matching design/issues.html).
+ *
+ * Red and cyan only ever represent the two causes.
+ * The split-answer colors (#E5533D + #1AACC2) add up to exact white (#FFFFFF)
+ * under mix-blend-mode: plus-lighter. Do not change one without the other.
+ */
+
+:root {
+  /* Core palette */
+  --bg: #0a0a0b;
+  --text: #f2f1ee;
+  --text-secondary: #c9c8c4;
+  --text-quiet: #a9a8a4;
+
+  /* Hairlines */
+  --line-outer: #34343a;
+  --line-inner: #242428;
+
+  /* Cause colors (ONLY for the two causes, never for status/links/decoration) */
+  --cause-a: #ef6a55;
+  --cause-b: #22b8cf;
+
+  /* Split-answer additive pair (#E5533D + #1AACC2 = #FFFFFF) */
+  --split-a: #e5533d;
+  --split-b: #1aacc2;
+
+  /* Heatmap neutral grayscale ramp (no third color) */
+  --heat-0-bg: #0a0a0b;
+  --heat-0-text: #a9a8a4;
+  --heat-1-bg: #161619;
+  --heat-1-text: #c9c8c4;
+  --heat-2-bg: #26262b;
+  --heat-2-text: #f2f1ee;
+  --heat-3-bg: #45454d;
+  --heat-3-text: #f2f1ee;
+  --heat-4-bg: #7a7a84;
+  --heat-4-text: #0a0a0b;
+  --heat-5-bg: #f2f1ee;
+  --heat-5-text: #0a0a0b;
+
+  /* Overlays */
+  --backdrop: rgba(10, 10, 11, 0.72);
+  --drop-overlay: rgba(10, 10, 11, 0.92);
+
+  /* Typography: Hanken Grotesk only */
+  --font-sans: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+
+  --size-count: clamp(48px, 6.7vw, 86px);
+  --size-answer: clamp(28px, 4.2vw, 52px);
+  --size-cause: 22px;
+  --size-brand: 18px;
+  --size-text: 17px;
+  --size-meta: 16px;
+  --size-small: 15px;
+
+  --weight-light: 300;
+  --weight-normal: 400;
+  --weight-medium: 500;
+
+  /* Corners & motion */
+  --radius-btn: 2px;
+  --radius-none: 0px;
+  --split-transition: transform 1000ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layout */
+  --page-max: 1200px;
+  --drawer-max: 640px;
+}

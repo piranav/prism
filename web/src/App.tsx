@@ -2,25 +2,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnswerSection } from './components/AnswerSection';
 import { ComparePairSection } from './components/ComparePairSection';
 import { HeatmapGrid } from './components/HeatmapGrid';
+import { IssuesScreen } from './components/IssuesScreen';
 import { ProofDrawer } from './components/ProofDrawer';
 import { SystemSection } from './components/SystemSection';
 import { TestsSection } from './components/TestsSection';
 import {
   computeWhatIfOnSelectionRuns,
+  conditionCause,
+  getConditionMap,
   groupBreaksBySystem,
   pickInitialPair,
 } from './data/analysis';
 import {
-  DATASET_PRESETS,
   LoadError,
+  getModelName,
   loadDefaultBundle,
   loadFromDroppedFiles,
-  loadPresetBundle,
-  type DatasetPresetId,
 } from './data/loader';
 import type { LoadedBundle, ProofTarget, ReportData } from './data/types';
 
-function initialEnabledTests(report: ReportData): Set<string> {
+function initialEnabledTests(report: ReportData | null): Set<string> {
+  if (!report) return new Set();
   return new Set(report.tests.filter((t) => t.decision === 'keep').map((t) => t.id));
 }
 
@@ -31,97 +33,81 @@ function scrollToSection(id: string) {
   el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
+type ViewMode = 'issues' | 'proof';
+
 interface AppProps {
   initialBundle?: LoadedBundle;
-  initialPreset?: DatasetPresetId | null;
+  initialView?: ViewMode;
 }
 
-export function App({ initialBundle, initialPreset = null }: AppProps) {
+export function App({ initialBundle, initialView }: AppProps) {
   const [bundle, setBundle] = useState<LoadedBundle | null>(initialBundle ?? null);
-  const [activePreset, setActivePreset] = useState<DatasetPresetId | null>(
-    initialBundle ? initialPreset : 'answer'
-  );
   const [loading, setLoading] = useState(!initialBundle);
-  const [switchingPreset, setSwitchingPreset] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (initialView) return initialView;
+    if (initialBundle) return initialBundle.advice ? 'issues' : 'proof';
+    return 'issues';
+  });
   const [selectedSystemTarget, setSelectedSystemTarget] = useState<string | null>(null);
   const [selectedPair, setSelectedPair] = useState<[string, string]>(() =>
-    initialBundle ? pickInitialPair(initialBundle.report) : ['healthy', 'healthy']
+    initialBundle?.report ? pickInitialPair(initialBundle.report) : ['healthy', 'healthy']
   );
   const [enabledTestIds, setEnabledTestIds] = useState<Set<string>>(() =>
-    initialBundle ? initialEnabledTests(initialBundle.report) : new Set()
+    initialEnabledTests(initialBundle?.report ?? null)
   );
   const [proofTarget, setProofTarget] = useState<ProofTarget | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dragDepthRef = useRef(0);
-  const loadSeqRef = useRef(0);
 
-  const applyBundle = useCallback((next: LoadedBundle, reportChanged: boolean) => {
+  const applyBundle = useCallback((next: LoadedBundle, primaryChanged: boolean) => {
     setBundle(next);
     setLoadError(null);
-    if (reportChanged) {
+    if (primaryChanged) {
       setSelectedSystemTarget(null);
-      setSelectedPair(pickInitialPair(next.report));
+      setSelectedPair(
+        next.report ? pickInitialPair(next.report) : ['healthy', 'healthy']
+      );
       setEnabledTestIds(initialEnabledTests(next.report));
       setProofTarget(null);
+      setViewMode(next.advice ? 'issues' : 'proof');
+    } else if (!next.advice) {
+      setViewMode((prev) => (prev === 'issues' ? 'proof' : prev));
     }
   }, []);
 
   useEffect(() => {
     if (initialBundle) return;
     let cancelled = false;
-    const seq = ++loadSeqRef.current;
     setLoading(true);
     loadDefaultBundle()
-      .then(({ bundle: loaded, presetId }) => {
-        if (cancelled || seq !== loadSeqRef.current) return;
-        setActivePreset(presetId);
+      .then((loaded) => {
+        if (cancelled) return;
         applyBundle(loaded, true);
       })
       .catch((err: unknown) => {
-        if (cancelled || seq !== loadSeqRef.current) return;
-        setLoadError(err instanceof Error ? err.message : 'Failed to load default report.');
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : 'Failed to load default files.');
       })
       .finally(() => {
-        if (!cancelled && seq === loadSeqRef.current) setLoading(false);
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [initialBundle, applyBundle]);
 
-  const handleSelectPreset = useCallback(
-    async (presetId: DatasetPresetId) => {
-      if (presetId === activePreset && bundle) return;
-      const seq = ++loadSeqRef.current;
-      setSwitchingPreset(true);
-      setLoadError(null);
-      try {
-        const loaded = await loadPresetBundle(presetId);
-        if (seq !== loadSeqRef.current) return;
-        setActivePreset(presetId);
-        applyBundle(loaded, true);
-      } catch (err: unknown) {
-        if (seq !== loadSeqRef.current) return;
-        setLoadError(err instanceof Error ? err.message : 'Could not load the selected dataset.');
-      } finally {
-        if (seq === loadSeqRef.current) setSwitchingPreset(false);
-      }
-    },
-    [activePreset, bundle, applyBundle]
-  );
-
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
       try {
+        const prevAdvice = bundle?.advice ?? null;
         const prevReport = bundle?.report ?? null;
         const next = await loadFromDroppedFiles(files, bundle);
-        const reportChanged = next.report !== prevReport;
-        setActivePreset(null);
-        applyBundle(next, reportChanged);
+        const primaryChanged = next.advice !== prevAdvice || next.report !== prevReport;
+        applyBundle(next, primaryChanged);
       } catch (err: unknown) {
         if (err instanceof LoadError || err instanceof Error) {
           setLoadError(err.message);
@@ -165,7 +151,14 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
     }
   };
 
+  const advice = bundle?.advice ?? null;
   const report = bundle?.report ?? null;
+  const runs = bundle?.runs ?? null;
+  const source = advice?.source ?? report?.source ?? null;
+  const systemName = advice?.system.name ?? report?.system.name ?? '';
+  const modelName = bundle ? getModelName(bundle) : null;
+  const conditions = advice?.conditions ?? report?.conditions ?? [];
+  const signals = advice?.signals ?? report?.signals ?? [];
 
   const highlightedConditions = useMemo(() => {
     const out = new Set<string>();
@@ -207,7 +200,6 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
   }, []);
 
   const handleResetTests = useCallback(() => {
-    if (!report) return;
     setEnabledTestIds(initialEnabledTests(report));
   }, [report]);
 
@@ -238,6 +230,22 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
     scrollToSection('section-compare');
   }, []);
 
+  const showingIssues = viewMode === 'issues' && advice !== null;
+  const showingProof = !showingIssues && report !== null;
+
+  const headerMeta = useMemo(() => {
+    const parts: string[] = [];
+    if (systemName) parts.push(systemName);
+    if (runs) parts.push(`${runs.runs.length} runs`);
+    if (modelName) parts.push(modelName);
+    return parts.join(', ');
+  }, [systemName, runs, modelName]);
+
+  const adviceConditionMap = useMemo(
+    () => (advice ? getConditionMap(advice) : new Map()),
+    [advice]
+  );
+
   return (
     <div
       className="app-shell"
@@ -247,7 +255,7 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
       onDrop={handleDrop}
     >
       <a className="skip-link" href="#main-content">
-        Skip to report
+        Skip to content
       </a>
 
       <input
@@ -256,7 +264,7 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
         accept=".json,application/json"
         multiple
         className="sr-only"
-        aria-label="Load report.json and runs.json files"
+        aria-label="Load advice.json, report.json, and runs.json files"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
             void handleFiles(e.target.files);
@@ -267,192 +275,193 @@ export function App({ initialBundle, initialPreset = null }: AppProps) {
 
       {isDragging && (
         <div className="drop-overlay" aria-live="polite">
-          <div className="drop-overlay__card">
-            <div className="drop-overlay__title">Drop report.json and/or runs.json</div>
-            <p className="drop-overlay__sub">
-              Files stay in your browser — nothing is uploaded.
-            </p>
+          <div className="drop-overlay__inner">
+            <p className="drop-overlay__title">Drop advice.json, report.json, or runs.json</p>
+            <p className="drop-overlay__sub">Files stay in your browser.</p>
           </div>
         </div>
       )}
 
-      {report?.source === 'simulated' && (
+      {source === 'simulated' && (
         <div className="simulated-banner" role="status">
-          <div className="container simulated-banner__inner">
-            <span className="simulated-banner__tag">SIMULATED DATA</span>
-            <span>
-              The model outputs in this dataset are simulated, not recorded from a live run.
-            </span>
+          <div className="page-wrap">
+            Simulated data — model outputs in this file were simulated, not recorded from a live run.
           </div>
         </div>
       )}
 
-      <header className="topbar">
-        <div className="container topbar__inner">
-          <div className="topbar__brand">
-            <span className="wordmark">PRISM</span>
-            {report && (
-              <span
-                className={`source-chip ${
-                  report.source === 'simulated' ? 'source-chip--sim' : 'source-chip--rec'
-                }`}
+      <div className="page-wrap">
+        <header className="site-header">
+          <span className="site-brand">Prism</span>
+
+          <div className="site-header__right">
+            {headerMeta && <span className="site-meta">{headerMeta}</span>}
+            {advice && report && (
+              <button
+                type="button"
+                className="header-link"
+                onClick={() => setViewMode(showingIssues ? 'proof' : 'issues')}
               >
-                {report.source === 'simulated' ? 'Simulated' : 'Recorded'}
-              </span>
+                {showingIssues ? 'Proof' : 'Issues'}
+              </button>
             )}
-          </div>
-
-          {report && (
-            <nav className="topbar__nav" aria-label="Report sections">
-              <a href="#section-answer">01 Answer</a>
-              <a href="#section-system">02 System</a>
-              <a href="#section-grid">03 Grid</a>
-              <a href="#section-compare">04 Compare</a>
-              <a href="#section-tests">05 Tests</a>
-            </nav>
-          )}
-
-          <div className="topbar__actions">
-            {bundle && (
-              <span className="loaded-files mono" title="Currently loaded files">
-                {bundle.reportFileName}
-                {bundle.runsFileName ? ` + ${bundle.runsFileName}` : ' (no runs.json)'}
-              </span>
-            )}
-            <button type="button" className="ghost-btn" onClick={triggerFilePicker}>
-              Load files…
+            <button type="button" className="header-link" onClick={triggerFilePicker}>
+              Load files
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main id="main-content" className="container main-content">
-        <div className="dataset-bar" role="region" aria-label="Test suite switcher">
-          <span className="dataset-bar__label mono">TEST SUITE</span>
-          <div className="segmented-control" role="group" aria-label="Choose built-in dataset">
-            {DATASET_PRESETS.map((preset) => {
-              const isSelected = activePreset === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className={`segmented-btn ${isSelected ? 'segmented-btn--active' : ''}`}
-                  aria-pressed={isSelected}
-                  disabled={switchingPreset}
-                  onClick={() => void handleSelectPreset(preset.id)}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
-          {switchingPreset && <span className="dataset-bar__status mono">Loading…</span>}
-          {activePreset === null && bundle && (
-            <span className="dataset-bar__status mono">
-              Custom file: {bundle.reportFileName}
-            </span>
-          )}
-        </div>
-
-        {loadError && (
-          <div className="callout callout--danger" role="alert">
-            <span className="callout__icon" aria-hidden="true">⊘</span>
-            <div className="callout__grow">
-              <strong>Could not load file:</strong> {loadError}
+        <main id="main-content" className="site-main">
+          {loadError && (
+            <div className="notice-line" role="alert">
+              <span>Could not load file: {loadError}</span>
+              <button
+                type="button"
+                className="header-link"
+                onClick={() => setLoadError(null)}
+              >
+                Dismiss
+              </button>
             </div>
-            <button
-              type="button"
-              className="ghost-btn"
-              onClick={() => setLoadError(null)}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+          )}
 
-        {bundle?.runsMismatchWarning && (
-          <div className="callout callout--shaky" role="alert">
-            <span className="callout__icon" aria-hidden="true">⚠</span>
-            <div className="callout__grow">{bundle.runsMismatchWarning}</div>
-          </div>
-        )}
-
-        {loading && (
-          <div className="loading-state">
-            <p className="mono">Loading report…</p>
-          </div>
-        )}
-
-        {!loading && !report && (
-          <div className="empty-load-state">
-            <h1>No report loaded</h1>
-            <p>Drop a Prism <code>report.json</code> (and optional <code>runs.json</code>) here, or pick files from disk.</p>
-            <button type="button" className="primary-btn" onClick={triggerFilePicker}>
-              Load report.json…
-            </button>
-          </div>
-        )}
-
-        {report && whatIf && (
-          <>
-            <AnswerSection report={report} onJumpToStatus={handleJumpToStatus} />
-
-            <SystemSection
-              report={report}
-              selectedTarget={selectedSystemTarget}
-              onSelectTarget={setSelectedSystemTarget}
-              onComparePair={handleComparePair}
-              onOpenProof={setProofTarget}
-            />
-
-            <HeatmapGrid
-              report={report}
-              highlightedConditions={highlightedConditions}
-              selectedPair={selectedPair}
-              enabledTestIds={enabledTestIds}
-              isWhatIfModified={whatIf.isModified}
-              onOpenProof={setProofTarget}
-              onPickConditionForCompare={handlePickConditionForCompare}
-            />
-
-            <ComparePairSection
-              report={report}
-              selectedPair={selectedPair}
-              onSelectPair={setSelectedPair}
-              onOpenProof={setProofTarget}
-            />
-
-            <TestsSection
-              report={report}
-              whatIf={whatIf}
-              onToggleTest={handleToggleTest}
-              onResetTests={handleResetTests}
-              onComparePair={handleComparePair}
-            />
-
-            <footer className="instrument-footer">
-              <div className="instrument-footer__proof-hint">
-                <span className="section-num">06</span>
-                <span>
-                  THE PROOF — Click any failure count anywhere on this page to inspect the
-                  individual runs, test evidence, and agent steps behind it.
-                </span>
+          {bundle && bundle.warnings.length > 0 && (
+            <div className="notice-line" role="alert">
+              <div>
+                {bundle.warnings.map((w, idx) => (
+                  <p key={idx} className="notice-line__text">
+                    {w}
+                  </p>
+                ))}
               </div>
-              <div className="instrument-footer__drop-hint">
-                Drop another <code>report.json</code> or <code>runs.json</code> anywhere on this
-                window to switch datasets.
-              </div>
-            </footer>
-          </>
-        )}
-      </main>
+            </div>
+          )}
 
-      {report && (
+          {loading && <p className="empty-state">Loading results…</p>}
+
+          {!loading && !advice && !report && (
+            <div className="empty-state">
+              <p>Drop Prism files (advice.json, report.json, runs.json) here to inspect them.</p>
+              <button type="button" className="issue-action-btn issue-action-btn--add" onClick={triggerFilePicker}>
+                Load files
+              </button>
+            </div>
+          )}
+
+          {showingIssues && advice && (
+            <IssuesScreen
+              advice={advice}
+              report={report}
+              runs={runs}
+              onOpenProof={setProofTarget}
+            />
+          )}
+
+          {showingProof && report && whatIf && (
+            <div className="proof-pages">
+              <div className="proof-toolbar">
+                {advice ? (
+                  <button
+                    type="button"
+                    className="header-link"
+                    onClick={() => setViewMode('issues')}
+                  >
+                    Back to issues
+                  </button>
+                ) : (
+                  <span className="site-meta">Proof view (no advice.json loaded)</span>
+                )}
+                <nav className="proof-jump-nav" aria-label="Proof sections">
+                  <a href="#section-answer">Summary</a>
+                  <a href="#section-system">System</a>
+                  <a href="#section-grid">Grid</a>
+                  <a href="#section-compare">Compare pairs</a>
+                  <a href="#section-tests">Tests</a>
+                </nav>
+              </div>
+
+              <AnswerSection report={report} onJumpToStatus={handleJumpToStatus} />
+
+              {advice && advice.same_step.length > 0 && (
+                <section className="proof-section" aria-labelledby="heading-same-step">
+                  <h2 id="heading-same-step" className="proof-heading">
+                    Mix-ups inside the same step
+                  </h2>
+                  <p className="proof-lead">
+                    These pairs happen inside one component, so you already know where to look.
+                  </p>
+                  <ul className="same-step-list">
+                    {advice.same_step.map((idx) => {
+                      const m = advice.mixups[idx];
+                      if (!m) return null;
+                      return (
+                        <li key={`${m.a}-${m.b}`} className="same-step-row">
+                          <span className="cause-a">
+                            {conditionCause(adviceConditionMap.get(m.a), m.a)}
+                          </span>
+                          <span className="issue-or"> or </span>
+                          <span className="cause-b">
+                            {conditionCause(adviceConditionMap.get(m.b), m.b)}
+                          </span>
+                          <button
+                            type="button"
+                            className="header-link"
+                            onClick={() => handleComparePair(m.a, m.b)}
+                          >
+                            Compare
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              <SystemSection
+                report={report}
+                selectedTarget={selectedSystemTarget}
+                onSelectTarget={setSelectedSystemTarget}
+                onComparePair={handleComparePair}
+                onOpenProof={setProofTarget}
+              />
+
+              <HeatmapGrid
+                report={report}
+                highlightedConditions={highlightedConditions}
+                selectedPair={selectedPair}
+                enabledTestIds={enabledTestIds}
+                isWhatIfModified={whatIf.isModified}
+                onOpenProof={setProofTarget}
+                onPickConditionForCompare={handlePickConditionForCompare}
+              />
+
+              <ComparePairSection
+                report={report}
+                selectedPair={selectedPair}
+                onSelectPair={setSelectedPair}
+                onOpenProof={setProofTarget}
+              />
+
+              <TestsSection
+                report={report}
+                whatIf={whatIf}
+                onToggleTest={handleToggleTest}
+                onResetTests={handleResetTests}
+                onComparePair={handleComparePair}
+              />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {(advice || report) && (
         <ProofDrawer
           target={proofTarget}
+          conditions={conditions}
+          signals={signals}
           report={report}
-          runs={bundle?.runs ?? null}
-          runsMismatchWarning={bundle?.runsMismatchWarning ?? null}
+          runs={runs}
+          warnings={bundle?.warnings ?? []}
           onClose={() => setProofTarget(null)}
           onChangeTarget={setProofTarget}
           onRequestLoadFiles={triggerFilePicker}

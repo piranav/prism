@@ -40,30 +40,26 @@ export function HeatmapGrid({
   const [pairA, pairB] = selectedPair;
 
   return (
-    <section id="section-grid" className="instrument-section" aria-labelledby="heading-grid">
-      <div className="section-header-row">
+    <section id="section-grid" className="proof-section" aria-labelledby="heading-grid">
+      <div className="proof-section__header">
         <div>
-          <div className="section-eyebrow">
-            <span className="section-num">03</span>
-            <span>THE GRID</span>
-          </div>
-          <h2 id="heading-grid" className="section-title">
-            Which tests failed under each break
+          <h2 id="heading-grid" className="proof-heading">
+            Test failure grid
           </h2>
-          <p className="section-lead">
-            Failure counts on selection runs (times failed / runs). Darker means the test failed
-            more often. Click any count to open the raw runs behind it.
+          <p className="proof-lead">
+            Selection-run counts (times failed / runs). Brighter cells failed more often. Click any
+            count to open the runs behind it.
           </p>
         </div>
 
-        <div className="heat-legend" aria-label="Failure rate shading legend">
-          <span className="heat-legend__label">Failed less</span>
+        <div className="heat-legend" aria-label="Failure rate legend">
+          <span>Failed less</span>
           <div className="heat-legend__swatches">
             {[0, 1, 2, 3, 4, 5].map((lvl) => (
               <span key={lvl} className={`heat-swatch heat-cell--lvl-${lvl}`} aria-hidden="true" />
             ))}
           </div>
-          <span className="heat-legend__label">Failed always</span>
+          <span>Failed always</span>
         </div>
       </div>
 
@@ -72,7 +68,7 @@ export function HeatmapGrid({
           <thead>
             <tr>
               <th scope="col" className="heat-table__corner">
-                Test (signal)
+                Test
               </th>
               {report.conditions.map((cond) => {
                 const isSystemMatch = highlightedConditions.has(cond.id);
@@ -90,14 +86,16 @@ export function HeatmapGrid({
                       type="button"
                       className="col-head-btn"
                       onClick={() => onPickConditionForCompare(cond.id)}
-                      title={`Select ${cond.label} in Compare Two Breaks`}
+                      title={`Compare ${cond.label}`}
                     >
-                      <span className="col-head-btn__badges">
-                        {isComparedA && <span className="pair-tag">A</span>}
-                        {isComparedB && <span className="pair-tag">B</span>}
+                      <span
+                        className={`col-head-btn__label ${
+                          isComparedA ? 'cause-a' : isComparedB ? 'cause-b' : ''
+                        }`}
+                      >
+                        {cond.label}
                       </span>
-                      <span className="col-head-btn__label">{cond.label}</span>
-                      <span className="col-head-btn__comp mono">
+                      <span className="col-head-btn__comp">
                         {cond.component ?? 'baseline'}
                       </span>
                     </button>
@@ -115,22 +113,20 @@ export function HeatmapGrid({
                 <tr
                   key={test.id}
                   className={`heat-table__row ${
-                    test.decision === 'keep' ? 'heat-table__row--kept' : 'heat-table__row--dropped'
-                  } ${isWhatIfModified && !isEnabled ? 'heat-table__row--muted' : ''}`}
+                    isWhatIfModified && !isEnabled ? 'heat-table__row--muted' : ''
+                  }`}
                 >
                   <th scope="row" className="heat-table__row-head">
                     <div className="row-head__top">
                       <span className="row-head__name">{sig?.label ?? test.id}</span>
-                      <span className="row-head__cost mono">
+                      <span className="row-head__cost">
                         cost {sig ? formatCost(sig.cost) : '—'}
                       </span>
                     </div>
                     <div className="row-head__meta">
                       <DecisionBadge decision={test.decision} />
                       {test.false_alarm && (
-                        <span className="false-alarm-tag">
-                          <span aria-hidden="true">⚠</span> False alarm on Healthy
-                        </span>
+                        <span className="proof-meta">· False alarm on Healthy</span>
                       )}
                     </div>
                   </th>
@@ -140,19 +136,18 @@ export function HeatmapGrid({
                     const rate = failureRate(count);
                     const lvl = heatLevel(rate);
                     const isSystemMatch = highlightedConditions.has(cond.id);
-                    const isCompared = cond.id === pairA || cond.id === pairB;
 
                     return (
                       <td
                         key={cond.id}
                         className={`heat-table__cell-wrap ${
                           isSystemMatch ? 'heat-table__cell-wrap--system' : ''
-                        } ${isCompared ? 'heat-table__cell-wrap--pair' : ''}`}
+                        }`}
                       >
                         <button
                           type="button"
-                          className={`heat-cell heat-cell--lvl-${lvl} mono`}
-                          aria-label={`${sig?.label ?? test.id} on ${cond.label}: failed ${count[0]} of ${count[1]} selection runs. Open proof.`}
+                          className={`heat-cell heat-cell--lvl-${lvl}`}
+                          aria-label={`${sig?.label ?? test.id} on ${cond.label}: failed ${count[0]} of ${count[1]} selection runs. Open runs.`}
                           onClick={() =>
                             onOpenProof({
                               conditionId: cond.id,
