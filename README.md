@@ -1,26 +1,93 @@
-> **Safety warning:** Prism will run your agent up to **N** times and break it on purpose. Any real emails, payments or database changes will happen each time. Use test accounts.
-> **N** is the upper bound printed before the run.
-
-# Prism (working title)
+# Prism
 
 **Your AI tests can say something broke. Can they say what?**
 
-Prism breaks an AI agent system on purpose, records which tests notice, and finds the
-problems those tests cannot tell apart. Then it picks the cheapest tests that can.
+![Two different failures give the same answer. One added check tells them apart.](docs/issues.png)
 
-1. **Break it** in several known ways.
-2. **Record** which tests fail, several times each.
-3. **Compare.** Same failures means your tests can't tell those problems apart.
-4. **Choose** the cheapest tests that can, and confirm the choice on fresh runs.
+Prism breaks your AI agent on purpose and records which tests notice. Then it shows you:
 
-Try the engine on made-up sample data:
+- **Can't tell apart:** different problems that fail the same tests.
+- **Missed:** problems no test notices.
+- **The check to add,** and what to fix when it fails or passes.
+
+> **Safety warning:** Prism runs your agent many times and breaks it on purpose. Any real
+> emails, payments or database changes will happen each time. Use test accounts, or mark
+> the step with `live=False`. Prism prints the maximum number of runs before it starts.
+
+## See a real result
+
+You need Python 3.10+ and Node.js 20+.
+
+```sh
+python -m pip install -e .
+cd web && npm ci && npm run build && cd ..
+prism open --out results
 ```
-pip install -e ".[dev]"
-python -m prism report examples/sample_runs.json
+
+## Use it on your agent
+
+```python
+import prism
+
+@prism.step("search")
+def search(question): ...
+
+@prism.step("write")
+def write(notes): ...
+
+def my_agent(question):
+    return write(search(question))
+
+prism.agent(my_agent)
+prism.case("When does the library open?", expected={"answer": "9 a.m."})
+prism.case("How many study rooms are there?", expected={"answer": "4"})
+
+@prism.test                      # a test you already have
+def answer_is_right(run):
+    assert run.expected["answer"] in run.output
+
+@prism.check(step="search")      # a check you could add
+def search_found_something(run):
+    assert run.step("search").output
 ```
 
-**Status:** the engine works. The agent swarm and the screen are not built yet, so there
-are no real results. The sample numbers are invented.
+```sh
+prism run my_checks.py
+prism open
+```
 
-**Limits:** one break at a time, only the breaks we thought of, and a small number of
-repeats can still mislead. The selection is greedy, so it is not always the cheapest set.
+Already using an agent SDK? Prism finds the steps for you.
+
+| SDK | What Prism can break | Tried with a real model |
+|---|---|---|
+| [OpenAI Agents SDK](agents/openai_sdk_demo) | Model turns, tools, handoffs | Not yet |
+| [LangChain and LangGraph](agents/langchain_demo) | Models, tools, graph nodes | Not yet |
+| [Claude Agent SDK](agents/claude_sdk_demo) | Your Python tools | Yes |
+| [Any Python function](examples/quickstart) | Anything marked with `@prism.step` | Not yet |
+
+## Real results
+
+| | Research swarm | Claude library agent |
+|---|---|---|
+| Model | `gpt-6-luna` | `claude-haiku-5-5` |
+| Runs | 280 | 72 |
+| Breaks noticed by the final-answer tests | 6 of 6 | 8 of 8 |
+| Pairs of breaks those tests told apart | 11 of 15 | 0 of 28 |
+| After adding the suggested checks | 15 of 15 | 16 of 28 |
+
+The final-answer tests noticed every break in both agents, but often couldn't say which one
+it was. The 12 pairs left in the Claude agent are breaks inside the same tool, so you
+already know where to look. Data: [research swarm](results), [Claude agent](results/claude).
+
+## Limits
+
+- The research swarm was tested with an earlier runner, before the SDK existed.
+- We built both agents and chose the breaks. Prism is not yet proven on someone else's project.
+- Each result covers one small agent, one model and a few questions.
+- Prism tries one break at a time, and only the kinds it knows about.
+- It picks checks step by step, so its set may not be the cheapest possible.
+- It only suggests checks whose benefit held up on a second, fresh set of runs.
+
+## License
+
+[MIT](LICENSE)
