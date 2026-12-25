@@ -104,15 +104,16 @@ def stale_values(jobs, baselines, step):
     values = {}
     history = list(zip(jobs, baselines, strict=True))
     for index, (job, baseline) in enumerate(history):
-        current = baseline.get(step, {})
-        if "stale" not in current:
+        current = baseline.get(step, {}).get("outputs", [])
+        if not current:
             continue
         for other, candidate in reversed(history):
             if other.phase != job.phase or other.case.input == job.case.input:
                 continue
-            earlier = candidate.get(step, {})
-            if "stale" in earlier and earlier["stale"] != current["stale"]:
-                values[index] = decode(earlier["stale"])
+            earlier = candidate.get(step, {}).get("outputs", [])
+            stale = next((output for output in earlier if any(output != observed for observed in current)), None)
+            if stale is not None:
+                values[index] = decode(stale)
                 break
     return values
 
@@ -155,15 +156,14 @@ def plan_faults(components, experiment, jobs, baselines, excluded):
 def baseline_from(run):
     steps = {}
     for entry in run.trace:
-        if entry.name in steps:
-            continue
-        detail = {"empty": entry.output is None and entry.error is None, "has_input": entry.has_input}
+        detail = steps.setdefault(entry.name, {"empty": True, "has_input": False, "outputs": []})
+        detail["empty"] = detail["empty"] and entry.output is None and entry.error is None
+        detail["has_input"] = detail["has_input"] or entry.has_input
         if entry.output is not None and entry.error is None:
             try:
-                detail["stale"] = encode(entry.output)
+                detail["outputs"].append(encode(entry.output))
             except (TypeError, RecursionError):
                 pass
-        steps[entry.name] = detail
     return steps
 
 

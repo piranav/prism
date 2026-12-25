@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from functools import wraps
-from threading import Lock
+from threading import Event, Lock
 
 from .api import Fault, declare_step
 
@@ -43,7 +43,6 @@ class Recording:
     fault: Fault | None = None
     stale_output: object = None
     trace: list[Step] = field(default_factory=list)
-    applied: bool = False
     closed: bool = False
     declared: set[str] = field(default_factory=set)
     untraced: set[str] = field(default_factory=set)
@@ -57,21 +56,13 @@ _current_step = ContextVar("prism_current_step", default=None)
 _missing_substitute = object()
 _running = {}
 _running_lock = Lock()
-_experiment_count = 0
+_keep_substitutes = Event()
 _immutable_values = (type(None), bool, int, float, complex, str, bytes, range, Decimal, Fraction)
 
 
-@contextmanager
-def experiment_scope():
-    """Keep substitution active between recordings and across threads."""
-    global _experiment_count
-    with _running_lock:
-        _experiment_count += 1
-    try:
-        yield
-    finally:
-        with _running_lock:
-            _experiment_count -= 1
+def keep_substitutes_until_exit():
+    """Protect late and contextless calls for the rest of this process."""
+    _keep_substitutes.set()
 
 
 def begin(recording):
@@ -91,7 +82,7 @@ def _untraced_call(name):
         for recording in _running.values():
             if name in recording.declared:
                 recording.untraced.add(name)
-        return _experiment_count > 0 or bool(_running)
+        return _keep_substitutes.is_set() or bool(_running)
 
 
 def record_link(source, target):
@@ -160,14 +151,10 @@ def _prepare(recording, name, signature, args, kwargs, live):
     bound = signature.bind(*args, **kwargs)
     bound.apply_defaults()
     fault = recording.fault
-    with recording.lock:
-        applies = live and fault is not None and fault.step == name and not recording.applied
-        if applies:
-            recording.applied = True
-    if applies:
-        if fault.kind == "input_lost":
-            _replace_input(bound, signature)
-            args, kwargs = bound.args, bound.kwargs
+    applies = live and fault is not None and fault.step == name
+    if applies and fault.kind == "input_lost":
+        _replace_input(bound, signature)
+        args, kwargs = bound.args, bound.kwargs
     inputs = {key: value for key, value in bound.arguments.items() if key not in ("self", "cls")}
     has_input = any(
         bool(value) if signature.parameters[key].kind in (

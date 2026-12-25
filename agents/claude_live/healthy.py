@@ -7,7 +7,7 @@ from library_agent import register
 
 from prism.sdk.api import registration
 from prism.sdk.runner import capture, render, score
-from prism.sdk.tracing import experiment_scope
+from prism.sdk.tracing import keep_substitutes_until_exit
 
 
 async def run_healthy(experiment):
@@ -34,8 +34,8 @@ def main(*, source="recorded"):
         with registration() as experiment:
             register(source=source)
         experiment.validate()
-        with experiment_scope():
-            return asyncio.run(run_healthy(experiment))
+        keep_substitutes_until_exit()
+        return asyncio.run(run_healthy(experiment))
     except (ValueError, ImportError) as error:
         print(f"Run stopped: {error}", file=sys.stderr)
         return 1

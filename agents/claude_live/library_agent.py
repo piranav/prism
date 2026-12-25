@@ -104,7 +104,7 @@ def register(*, source="recorded"):
     options = ClaudeAgentOptions(
         cli_path=cli,
         model=MODEL,
-        max_turns=3,
+        max_turns=8,
         tools=[],
         setting_sources=[],
         strict_mcp_config=True,
@@ -114,7 +114,8 @@ def register(*, source="recorded"):
             "Answer from the fictional library only. First call search_library using the named item "
             "as the topic, with no question wording. Then call read_page with the exact page ID "
             "from search_library. Copy the requested fact phrase verbatim from the page into "
-            "your short final answer. If the tools do not give you the fact, say it is unavailable."
+            "your short final answer. If a tool fails or returns nothing, retry that tool up to twice. "
+            "If the tools still do not give you the fact, say it is unavailable."
         ),
         extra_args={"no-session-persistence": None},
     )

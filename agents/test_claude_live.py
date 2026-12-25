@@ -16,9 +16,16 @@ from .claude_sdk_demo.fake_server import fake_claude, text_content
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "agents" / "claude_live"
-NO_ANSWER = {"type": "text", "text": "The library did not supply the fact."}
+NO_ANSWER = {"type": "text", "text": "The fact is unavailable."}
 SEARCH_TOOL = "mcp__library__search_library"
 READ_TOOL = "mcp__library__read_page"
+TOOLS = {"search": SEARCH_TOOL, "read": READ_TOOL}
+
+
+def tool_call(kind, attempt, arguments):
+    return {
+        "type": "tool_use", "id": f"toolu_{kind}_{attempt}", "name": TOOLS[kind], "input": arguments,
+    }, "tool_use"
 
 
 def reply_to_library(body):
@@ -30,21 +37,32 @@ def reply_to_library(body):
     if results:
         block = results[-1]
         text = text_content(block.get("content")).partition("<system-reminder>")[0].strip()
-        if block.get("is_error") or not text:
+        call_id = block["tool_use_id"]
+        _, kind, attempt = call_id.split("_")
+        failed = (
+            block.get("is_error") or not text or text == f"({TOOLS[kind]} completed with no output)"
+            or (kind == "search" and text not in library_agent.INDEX.values())
+        )
+        if failed:
+            if int(attempt) < 3:
+                original_call = next(
+                    candidate
+                    for message in reversed(body["messages"])
+                    if message["role"] == "assistant" and isinstance(message["content"], list)
+                    for candidate in message["content"]
+                    if candidate.get("type") == "tool_use" and candidate["id"] == call_id
+                )
+                return tool_call(kind, int(attempt) + 1, original_call["input"])
             return NO_ANSWER, "end_turn"
-        if block["tool_use_id"] == "toolu_search" and text in library_agent.INDEX.values():
-            return {
-                "type": "tool_use", "id": "toolu_read", "name": READ_TOOL, "input": {"page_id": text},
-            }, "tool_use"
-        if block["tool_use_id"] == "toolu_read":
-            return {"type": "text", "text": text}, "end_turn"
-        return NO_ANSWER, "end_turn"
+        if kind == "search":
+            return tool_call("read", 1, {"page_id": text})
+        return {"type": "text", "text": text}, "end_turn"
 
     texts = (text_content(block).strip() for block in blocks)
     topic = next((topics[text] for text in texts if text in topics), None)
     if topic is None:
         return NO_ANSWER, "end_turn"
-    return {"type": "tool_use", "id": "toolu_search", "name": SEARCH_TOOL, "input": {"topic": topic}}, "tool_use"
+    return tool_call("search", 1, {"topic": topic})
 
 
 @pytest.mark.parametrize("key", ["fixture-key-must-not-be-printed", ""])
@@ -139,9 +157,17 @@ def test_healthy_and_full_library_experiments_use_both_tools_offline(tmp_path):
     assert {item["component"] for item in data["conditions"][1:]} == {
         library_agent.SEARCH_STEP, library_agent.READ_STEP,
     }
+    assert len(data["conditions"][1:]) == 8
+    conditions = {item["id"]: item["component"] for item in data["conditions"]}
     for row in data["runs"]:
         if row["condition"] == "healthy":
             assert not any(row["fired"].values())
             assert [entry["component"] for entry in row["trace"]] == [
                 "Claude query", library_agent.SEARCH_STEP, library_agent.READ_STEP,
             ]
+        else:
+            assert row["fired"]["has_expected_fact"], row
+            assert row["output"] in (*library_agent.PAGES.values(), NO_ANSWER["text"]), row
+            if not row["condition"].endswith(":stale"):
+                assert row["output"] == NO_ANSWER["text"], row
+                assert sum(entry["component"] == conditions[row["condition"]] for entry in row["trace"]) == 3, row

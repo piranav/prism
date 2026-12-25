@@ -43,7 +43,7 @@ def configuration(experiment, path, repeats, max_runs):
             if source and Path(source).is_file():
                 files.add(Path(source).resolve())
     return {
-        "version": 2,
+        "version": 3,
         "files": {str(file): sha256(file.read_bytes()).hexdigest() for file in sorted(files)},
         "source": experiment.source,
         "cases": [encode(asdict(case)) for case in experiment.cases],

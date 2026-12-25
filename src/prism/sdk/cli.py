@@ -17,7 +17,7 @@ from .api import registration
 from .journal import open_journal
 from .runner import RunStopped, healthy_count, planned_ceiling, run_experiment
 from .settings import configuration, discover_steps
-from .tracing import experiment_scope
+from .tracing import keep_substitutes_until_exit
 from .viewer import serve
 
 
@@ -89,12 +89,12 @@ def run_command(args):
                              completed=len(journal.finished) if args.resume else 0)
             if not args.resume:
                 journal.reset(settings)
-            with experiment_scope():
-                data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
-                advice = advise(data, experiment.have)
-                report = build(data)
-                write_results(args.out, data, advice, report)
-                journal.complete()
+            keep_substitutes_until_exit()
+            data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
+            advice = advise(data, experiment.have)
+            report = build(data)
+            write_results(args.out, data, advice, report)
+            journal.complete()
     finally:
         sys.path.pop(0)
     print(f"Advice from {len(data['runs'])} {data['source']} agent runs.")

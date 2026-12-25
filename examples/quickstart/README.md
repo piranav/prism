@@ -38,10 +38,11 @@ def send_email(address, message):
     return mail_client.send(address, message)
 ```
 
-During the experiment, each call returns its own deep copy of the substitute.
-This also covers background threads and work between agent runs. Prism
-records calls that have a run's recording context. Outside the experiment,
-the decorator calls the original function normally. Give Prism a value it can
+Once the experiment starts, each call returns its own deep copy of the
+substitute until the process exits. This covers background threads, including
+work that finishes after the last agent run. Prism records calls that have a
+run's recording context. In a process that has yet to start a Prism experiment,
+the step calls the original function normally. Give Prism a value it can
 deep-copy. An explicit `substitute=None` is valid. Prism skips faults on
 substitute-only steps.
 
@@ -55,7 +56,7 @@ Prism saves each finished run in `.prism/checkpoint.jsonl`. After a stop, add
 `--resume` to the original command and keep the same cases, tests, faults,
 and limits. Use a new `--out` directory to start a different experiment.
 
-Prism applies a fault to the first call of its target step in a run. A missing
+Prism applies a fault to every call of its target step in a run. A missing
 input is replaced with `None` while preserving the function's argument shape.
 A stale reply uses a checkpointable Python value from an earlier healthy
 execution of a different case in the same phase. Conditions use the same case schedule even when a fault cannot

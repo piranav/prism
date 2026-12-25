@@ -1,5 +1,8 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event, Lock
@@ -9,7 +12,7 @@ import pytest
 from prism import sdk
 from prism.report import check as check_contract
 from prism.sdk import runner
-from prism.sdk import cli
+from prism.sdk import cli, tracing
 from prism.sdk.api import Case, Fault, registration
 from prism.sdk.cli import main
 from prism.sdk.runner import capture
@@ -130,6 +133,7 @@ def test_unsafe_step_uses_substitute_in_background_thread_during_run():
 
 
 def test_unsafe_step_stays_substituted_after_agent_run_finishes(tmp_path, monkeypatch):
+    monkeypatch.setattr(tracing, "_keep_substitutes", Event())
     source = tmp_path / "checks.py"
     source.touch()
     release_thread = Event()
@@ -183,8 +187,124 @@ def test_unsafe_step_stays_substituted_after_agent_run_finishes(tmp_path, monkey
 
         monkeypatch.setattr(cli.runpy, "run_path", register_checks)
         assert main(["run", str(source), "--yes", "--repeats", "1", "--out", str(tmp_path / "out")]) == 0
-        assert executor.submit(send_email, "hours").result(timeout=5) == "live receipt"
-        assert asyncio.run(charge_card("hours")) == "live charge"
+        assert executor.submit(send_email, "hours").result(timeout=5) == "test receipt"
+        assert asyncio.run(charge_card("hours")) == "test charge"
+
+
+@pytest.mark.parametrize("entrypoint", ("prism run", "healthy.py"))
+def test_late_threads_remain_substituted_until_the_process_exits(tmp_path, entrypoint):
+    root = QUICKSTART.parents[2]
+    (tmp_path / "late_fixture.py").write_text(
+        '''
+from contextvars import copy_context
+from pathlib import Path
+from threading import Event, Thread
+from time import sleep
+
+import prism
+
+experiment_returned = Event()
+threads = []
+
+@prism.step("send email", live=False, substitute="test receipt")
+def send_email():
+    Path("live-call").touch()
+    return "live receipt"
+
+def late_call(call, name):
+    assert experiment_returned.wait(10)
+    sleep(2)
+    Path(name).write_text(call())
+
+@prism.step("lookup")
+def lookup(question):
+    return question
+
+def answer(question):
+    if not threads:
+        copied = copy_context()
+        threads.extend((
+            Thread(target=late_call, args=(send_email, "plain-thread")),
+            Thread(target=late_call, args=(lambda: copied.run(send_email), "copied-context")),
+        ))
+        for thread in threads:
+            thread.start()
+    return lookup(question)
+
+def register(*, source="simulated"):
+    prism.agent(answer, source=source)
+    prism.case("hours")
+    prism.test(check_answer)
+
+def check_answer(run):
+    assert run.output == run.input
+''',
+        encoding="utf-8",
+    )
+    (tmp_path / "checks.py").write_text("from late_fixture import register\nregister()\n", encoding="utf-8")
+    program = '''
+from pathlib import Path
+import sys
+
+sys.path[:0] = sys.argv[1:4]
+from late_fixture import experiment_returned, register, send_email
+
+assert send_email() == "live receipt"
+Path("live-call").unlink()
+try:
+    if sys.argv[4] == "prism run":
+        from prism.sdk.cli import main
+        code = main(["run", "checks.py", "--yes", "--repeats", "1"])
+    else:
+        import healthy
+        healthy.register = register
+        code = healthy.main(source="simulated")
+finally:
+    experiment_returned.set()
+raise SystemExit(code)
+'''
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")}
+    result = subprocess.run([
+        sys.executable, "-I", "-c", program, str(root / "src"), str(tmp_path),
+        str(root / "agents" / "claude_live"), entrypoint,
+    ], cwd=tmp_path, env=environment, text=True, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "plain-thread").read_text() == "test receipt"
+    assert (tmp_path / "copied-context").read_text() == "test receipt"
+    assert not (tmp_path / "live-call").exists()
+
+
+@pytest.mark.parametrize(("kind", "expected"), [
+    ("empty", [None, None]),
+    ("error", ["RuntimeError: The step failed."] * 2),
+    ("input_lost", [None, None]),
+    ("stale", ["earlier", "earlier"]),
+    ("custom", ["custom first", "custom second"]),
+])
+def test_fault_applies_to_every_call(kind, expected):
+    @sdk.step("lookup")
+    async def lookup(topic):
+        return topic
+
+    async def answer(question):
+        results = []
+        for topic in ("first", "second"):
+            try:
+                results.append(await lookup(topic))
+            except RuntimeError as error:
+                results.append(f"RuntimeError: {error}")
+        return results
+
+    async def custom(original, topic):
+        return f"custom {await original(topic)}"
+
+    fault = Fault(kind, "lookup", "Lookup fault", "Check the lookup", kind, custom)
+    run = asyncio.run(capture(answer, Case("question", {}), fault, stale_output="earlier"))
+    assert run.output == expected
+    assert len(run.trace) == 2
+    if kind == "input_lost":
+        assert [entry.input for entry in run.trace] == [{"topic": None}, {"topic": None}]
 
 
 def test_wrapper_filter_uses_each_call_and_skips_whole_agent_and_substitutes():

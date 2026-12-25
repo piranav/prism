@@ -3,8 +3,9 @@
 
 # Claude Agent SDK library example
 
-The agent uses `claude-haiku-5-5` with three turns and two read-only Python
-tools. Both tools look up invented records in local dictionaries.
+The agent uses `claude-haiku-5-5` with up to eight turns and two read-only
+Python tools. Both tools look up invented records in local dictionaries.
+The turn limit leaves room for two retries per tool and a final answer.
 
 Install Claude Code, then run these commands from the repository root. Choose
 your Claude.ai plan when signing in.
