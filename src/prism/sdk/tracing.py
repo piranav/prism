@@ -5,6 +5,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 from functools import wraps
 from threading import Lock
 
@@ -55,6 +57,21 @@ _current_step = ContextVar("prism_current_step", default=None)
 _missing_substitute = object()
 _running = {}
 _running_lock = Lock()
+_experiment_count = 0
+_immutable_values = (type(None), bool, int, float, complex, str, bytes, range, Decimal, Fraction)
+
+
+@contextmanager
+def experiment_scope():
+    """Keep substitution active between recordings and across threads."""
+    global _experiment_count
+    with _running_lock:
+        _experiment_count += 1
+    try:
+        yield
+    finally:
+        with _running_lock:
+            _experiment_count -= 1
 
 
 def begin(recording):
@@ -68,11 +85,13 @@ def end(recording):
         recording.closed = True
 
 
-def note_untraced(name):
+def _untraced_call(name):
+    """Flag lost trace context and return whether substitution is active."""
     with _running_lock:
         for recording in _running.values():
             if name in recording.declared:
                 recording.untraced.add(name)
+        return _experiment_count > 0 or bool(_running)
 
 
 def record_link(source, target):
@@ -88,6 +107,36 @@ def snapshot(value):
     except Exception:
         # Some application objects, such as clients, cannot be copied.
         return value
+
+
+def _mutable_references(value):
+    seen, references, pending = set(), set(), [value]
+    while pending:
+        item = pending.pop()
+        kind = type(item)
+        identity = id(item)
+        if kind in _immutable_values or identity in seen:
+            continue
+        seen.add(identity)
+        if kind not in (tuple, frozenset):
+            references.add(identity)
+        if kind is dict:
+            pending.extend(item.keys())
+            pending.extend(item.values())
+        elif kind in (list, tuple, set, frozenset):
+            pending.extend(item)
+    return references
+
+
+def _copy_substitute(name, value):
+    try:
+        copied = deepcopy(value)
+        if _mutable_references(value) & _mutable_references(copied):
+            raise TypeError("the copy shares a mutable value")
+    except Exception as error:
+        raise ValueError(f"Cannot copy the substitute for step {name!r}: {error}. "
+                         "Provide a value that supports an independent deep copy.") from error
+    return copied
 
 
 def error_text(error):
@@ -161,7 +210,7 @@ def _call(function, fault, recording, args, kwargs):
 
 
 def step(name, *, live=True, substitute=_missing_substitute):
-    """Mark a synchronous or asynchronous Python function for tracing."""
+    """Trace a Python function and optionally substitute its result in experiments."""
     if not isinstance(name, str) or not name.strip():
         raise ValueError("Give the step a name.")
     if type(live) is not bool:
@@ -170,6 +219,8 @@ def step(name, *, live=True, substitute=_missing_substitute):
         raise ValueError("Provide a substitute value for a step with live=False.")
     if live and substitute is not _missing_substitute:
         raise ValueError("Use live=False with a substitute value.")
+    if not live:
+        substitute = _copy_substitute(name, substitute)
 
     def decorate(function):
         signature = inspect.signature(function)
@@ -180,12 +231,15 @@ def step(name, *, live=True, substitute=_missing_substitute):
             async def async_step(*args, **kwargs):
                 recording = active.get()
                 if recording is None or recording.closed:
-                    note_untraced(name)
-                    return await function(*args, **kwargs) if live else substitute
+                    experimenting = _untraced_call(name)
+                    if not live and experimenting:
+                        return _copy_substitute(name, substitute)
+                    return await function(*args, **kwargs)
                 entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs, live)
                 with _record_step(recording, entry):
                     try:
-                        output = _call(function, fault, recording, args, kwargs) if live else substitute
+                        output = (_call(function, fault, recording, args, kwargs) if live
+                                  else _copy_substitute(name, substitute))
                         if live and inspect.isawaitable(output):
                             output = await output
                     except Exception as error:
@@ -201,12 +255,15 @@ def step(name, *, live=True, substitute=_missing_substitute):
         def sync_step(*args, **kwargs):
             recording = active.get()
             if recording is None or recording.closed:
-                note_untraced(name)
-                return function(*args, **kwargs) if live else substitute
+                experimenting = _untraced_call(name)
+                if not live and experimenting:
+                    return _copy_substitute(name, substitute)
+                return function(*args, **kwargs)
             entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs, live)
             with _record_step(recording, entry):
                 try:
-                    output = _call(function, fault, recording, args, kwargs) if live else substitute
+                    output = (_call(function, fault, recording, args, kwargs) if live
+                              else _copy_substitute(name, substitute))
                     if fault is not None and fault.kind == "custom" and inspect.isawaitable(output):
                         if inspect.iscoroutine(output):
                             output.close()

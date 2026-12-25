@@ -38,9 +38,12 @@ def send_email(address, message):
     return mail_client.send(address, message)
 ```
 
-The decorator records the call during Prism runs and always returns the
-provided value, including when called outside a run. An explicit
-`substitute=None` is valid. Prism skips faults on substitute-only steps.
+During the experiment, each call returns its own deep copy of the substitute.
+This also covers background threads and work between agent runs. Prism
+records calls that have a run's recording context. Outside the experiment,
+the decorator calls the original function normally. Give Prism a value it can
+deep-copy. An explicit `substitute=None` is valid. Prism skips faults on
+substitute-only steps.
 
 Use `source="simulated"` when registering an agent with fake model outputs.
 Omit `--yes` to review the maximum run count and confirm it before the agent

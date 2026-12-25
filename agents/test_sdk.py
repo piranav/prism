@@ -1,12 +1,15 @@
 import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, Lock
 
 import pytest
 
 from prism import sdk
 from prism.report import check as check_contract
 from prism.sdk import runner
+from prism.sdk import cli
 from prism.sdk.api import Case, Fault, registration
 from prism.sdk.cli import main
 from prism.sdk.runner import capture
@@ -47,13 +50,17 @@ def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
 
 
 def test_unsafe_steps_record_the_input_and_never_call_the_real_function():
+    live_calls = []
+
     @sdk.step("send email", live=False, substitute={"receipt": "test"})
     def send_email(address):
-        pytest.fail("The unsafe email function ran.")
+        live_calls.append(("email", address))
+        return {"receipt": "live"}
 
     @sdk.step("charge card", live=False, substitute=None)
     async def charge_card(address):
-        pytest.fail("The unsafe payment function ran.")
+        live_calls.append(("charge", address))
+        return "live charge"
 
     async def answer(address):
         await charge_card(address)
@@ -66,10 +73,118 @@ def test_unsafe_steps_record_the_input_and_never_call_the_real_function():
         ("charge card", {"address": "test@example.invalid"}, None, False),
         ("send email", {"address": "test@example.invalid"}, {"receipt": "test"}, False),
     ]
-    assert send_email("test@example.invalid") == {"receipt": "test"}
-    assert asyncio.run(charge_card("test@example.invalid")) is None
+    assert live_calls == []
+    assert send_email("test@example.invalid") == {"receipt": "live"}
+    assert asyncio.run(charge_card("test@example.invalid")) == "live charge"
+    assert live_calls == [("email", "test@example.invalid"), ("charge", "test@example.invalid")]
     with pytest.raises(ValueError, match="Provide a substitute value"):
         sdk.step("another unsafe call", live=False)
+
+
+def test_unsafe_substitutes_are_copied_for_every_call_and_run():
+    template = {"receipts": []}
+
+    @sdk.step("send email", live=False, substitute=template)
+    async def send_email(address):
+        pytest.fail("The real email function ran.")
+
+    async def answer(address):
+        first = await send_email(address)
+        first["receipts"].append(address)
+        second = await send_email(address)
+        assert second == {"receipts": []}
+        return first
+
+    first = asyncio.run(capture(answer, Case("first", {})))
+    second = asyncio.run(capture(answer, Case("second", {})))
+    assert first.output == {"receipts": ["first"]}
+    assert second.output == {"receipts": ["second"]}
+    assert [step.output for step in first.trace] == [{"receipts": []}, {"receipts": []}]
+    assert template == {"receipts": []}
+
+
+def test_noncopyable_substitute_is_rejected_at_declaration():
+    with pytest.raises(ValueError, match="Cannot copy the substitute for step 'send email'"):
+        sdk.step("send email", live=False, substitute={"lock": Lock()})
+
+    class SharedValue:
+        def __deepcopy__(self, memo):
+            return self
+
+    with pytest.raises(ValueError, match="shares a mutable value"):
+        sdk.step("send email", live=False, substitute=[SharedValue()])
+
+
+def test_unsafe_step_uses_substitute_in_background_thread_during_run():
+    @sdk.step("send email", live=False, substitute="test receipt")
+    def send_email(address):
+        return "live receipt"
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        def answer(address):
+            return executor.submit(send_email, address).result(timeout=5)
+
+        run = asyncio.run(capture(answer, Case("address", {}), declared=["send email"], announce=lambda _: None))
+        assert run.output == "test receipt"
+        assert executor.submit(send_email, "address").result(timeout=5) == "live receipt"
+
+
+def test_unsafe_step_stays_substituted_after_agent_run_finishes(tmp_path, monkeypatch):
+    source = tmp_path / "checks.py"
+    source.touch()
+    release_thread = Event()
+    pending = []
+
+    @sdk.step("send email", live=False, substitute="test receipt")
+    def send_email(address):
+        return "live receipt"
+
+    @sdk.step("charge card", live=False, substitute="test charge")
+    async def charge_card(account):
+        return "live charge"
+
+    @sdk.step("lookup")
+    def lookup(query):
+        return query
+
+    def late_email(address):
+        assert release_thread.wait(timeout=5)
+        return send_email(address)
+
+    async def late_charge(release_task, account):
+        await release_task.wait()
+        return await charge_card(account)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        async def answer(query):
+            if not pending:
+                release_task = asyncio.Event()
+                pending.append((
+                    release_task,
+                    asyncio.create_task(late_charge(release_task, query)),
+                    executor.submit(late_email, query),
+                ))
+            return lookup(query)
+
+        async def checks(run):
+            if not release_thread.is_set():
+                release_task, task, future = pending[0]
+                # Tests run after the individual agent trace has closed.
+                release_thread.set()
+                release_task.set()
+                assert future.result(timeout=5) == "test receipt"
+                assert await task == "test charge"
+            assert run.output == run.input
+
+        def register_checks(path):
+            sdk.agent(answer, source="simulated")
+            sdk.case("hours")
+            sdk.test(checks)
+
+        monkeypatch.setattr(cli.runpy, "run_path", register_checks)
+        assert main(["run", str(source), "--yes", "--repeats", "1", "--out", str(tmp_path / "out")]) == 0
+        assert executor.submit(send_email, "hours").result(timeout=5) == "live receipt"
+        assert asyncio.run(charge_card("hours")) == "live charge"
 
 
 def test_wrapper_filter_uses_each_call_and_skips_whole_agent_and_substitutes():
