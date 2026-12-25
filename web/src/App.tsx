@@ -384,36 +384,38 @@ export function App({ initialBundle, initialView }: AppProps) {
 
               {advice && advice.same_step.length > 0 && (
                 <section className="proof-section" aria-labelledby="heading-same-step">
-                  <h2 id="heading-same-step" className="proof-heading">
-                    Mix-ups inside the same step
-                  </h2>
-                  <p className="proof-lead">
-                    These pairs happen inside one component, so you already know where to look.
-                  </p>
-                  <ul className="same-step-list">
-                    {advice.same_step.map((idx) => {
-                      const m = advice.mixups[idx];
-                      if (!m) return null;
-                      return (
-                        <li key={`${m.a}-${m.b}`} className="same-step-row">
-                          <span className="cause-a">
-                            {conditionCause(adviceConditionMap.get(m.a), m.a)}
-                          </span>
-                          <span className="issue-or"> or </span>
-                          <span className="cause-b">
-                            {conditionCause(adviceConditionMap.get(m.b), m.b)}
-                          </span>
-                          <button
-                            type="button"
-                            className="header-link"
-                            onClick={() => handleComparePair(m.a, m.b)}
-                          >
-                            Compare
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <details className="proof-disclosure">
+                    <summary id="heading-same-step" className="proof-disclosure__summary">
+                      Mix-ups inside the same step ({advice.same_step.length})
+                    </summary>
+                    <p className="proof-lead">
+                      These pairs happen inside one component, so you already know where to look.
+                    </p>
+                    <ul className="same-step-list">
+                      {advice.same_step.map((idx) => {
+                        const m = advice.mixups[idx];
+                        if (!m) return null;
+                        return (
+                          <li key={`${m.a}-${m.b}`} className="same-step-row">
+                            <span className="cause-a">
+                              {conditionCause(adviceConditionMap.get(m.a), m.a)}
+                            </span>
+                            <span className="issue-or"> or </span>
+                            <span className="cause-b">
+                              {conditionCause(adviceConditionMap.get(m.b), m.b)}
+                            </span>
+                            <button
+                              type="button"
+                              className="header-link"
+                              onClick={() => handleComparePair(m.a, m.b)}
+                            >
+                              Compare
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
                 </section>
               )}
 

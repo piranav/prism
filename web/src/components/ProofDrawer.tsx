@@ -207,10 +207,17 @@ export function ProofDrawer({
         </div>
 
         <div className="proof-drawer__body">
-          <div className="proof-context">
-            {signal?.checks && <p>Checks: {signal.checks}</p>}
-            {condition?.what_we_did && <p>Condition: {condition.what_we_did}</p>}
-          </div>
+          {((signal?.checks && signal.checks !== signal.label) ||
+            (condition?.what_we_did && condition.what_we_did !== condition.label)) && (
+            <div className="proof-context">
+              {signal?.checks && signal.checks !== signal.label && (
+                <p>Checks: {signal.checks}</p>
+              )}
+              {condition?.what_we_did && condition.what_we_did !== condition.label && (
+                <p>Condition: {condition.what_we_did}</p>
+              )}
+            </div>
+          )}
 
           {compareCondition && (
             <div className="proof-switch-row">
