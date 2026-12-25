@@ -48,3 +48,25 @@ def test_needs_fresh_runs_and_known_tests():
         advise(data(BASE), ["x"])
     with pytest.raises(ValueError, match="unknown"):
         advise(data(copy.deepcopy(BASE), BASE), ["nope"])
+
+
+def test_many_failures_in_two_places_are_one_issue():
+    d = {"healthy": {"x": 0, "y": 0}, "p1": {"x": 5, "y": 0}, "p2": {"x": 5, "y": 0},
+         "w1": {"x": 5, "y": 5}, "w2": {"x": 5, "y": 5}}
+    raw = data(d, d)
+    for c in raw["conditions"][1:]:
+        c["component"] = "planner" if c["id"].startswith("p") else "writer"
+    a = advise(raw, ["x"])
+    assert len(a["mixups"]) == 6
+    (issue,) = a["issues"]
+    assert (issue["a"]["component"], issue["b"]["component"]) == ("planner", "writer")
+    assert issue["a"]["conditions"] == ["p1", "p2"] and issue["checks"] == ["y"] and issue["unsolved"] == 0
+    assert len(issue["mixups"]) == 4 and len(a["same_step"]) == 2
+
+
+def test_each_missed_step_is_its_own_issue():
+    d = {"healthy": {"x": 0}, "f": {"x": 0}, "g": {"x": 0}}
+    raw = data(d, d)
+    raw["conditions"][1]["component"], raw["conditions"][2]["component"] = "planner", "writer"
+    kinds = [i["kind"] for i in advise(raw, ["x"])["issues"]]
+    assert kinds.count("unnoticed") == 2 and kinds.count("mixed_up") == 1

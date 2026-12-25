@@ -44,6 +44,39 @@ def _example(data, a, b, have):
             "same_tests": same_tests, "same_output": same_output}
 
 
+def _issues(mixups, conditions):
+    """Group mix-ups into what a person would call one issue: two places to look.
+
+    Ten ways for the planner to break and ten for the writer are not a hundred
+    issues. They are one: you can't tell a planner problem from a writer problem.
+    Two failures in the SAME step already point at one place, so they are kept
+    apart in same_step instead of being counted.
+    """
+    place = {c["id"]: c.get("component") or c["id"] for c in conditions}
+    groups, same_step = {}, []
+    for i, m in enumerate(mixups):
+        a, b = place[m["a"]], place[m["b"]]
+        if a == b:
+            same_step.append(i)
+            continue
+        groups.setdefault((m["kind"], frozenset((a, b))), []).append(i)
+    order = {c["id"]: n for n, c in enumerate(conditions)}
+    first = {}
+    for c in conditions:
+        first.setdefault(place[c["id"]], order[c["id"]])
+    issues = []
+    for (kind, places), members in groups.items():
+        a, b = sorted(places, key=first.get)
+        ids = {x for i in members for x in (mixups[i]["a"], mixups[i]["b"])}
+        side = lambda p: {"component": p, "conditions": sorted((x for x in ids if place[x] == p), key=order.get)}
+        issues.append({
+            "kind": kind, "a": side(a), "b": side(b), "mixups": members,
+            "checks": list(dict.fromkeys(mixups[i]["fix"]["check"] for i in members if mixups[i]["fix"])),
+            "unsolved": sum(mixups[i]["fix"] is None for i in members),
+        })
+    return issues, same_step
+
+
 def advise(data, have, min_gap=0.8, missed_weight=3.0):
     check(data)
     ids = [s["id"] for s in data["signals"]]
@@ -96,6 +129,7 @@ def advise(data, have, min_gap=0.8, missed_weight=3.0):
     mixups.sort(key=lambda m: (m["kind"] != "unnoticed", not (m["example"] or {}).get("same_output"),
                                not (m["example"] or {}).get("same_tests"), m["fix"] is None))
 
+    issues, same_step = _issues(mixups, data["conditions"])
     apart = [p for p, (a, _) in enumerate(pairs) if a != 0]
     return {
         "version": 1, "source": data["source"], "system": data["system"],
@@ -111,6 +145,8 @@ def advise(data, have, min_gap=0.8, missed_weight=3.0):
                     "after": int(sum(after[p] for p in range(len(pairs)) if p not in apart)),
                     "of": len(pairs) - len(apart)},
         "mixups": mixups,
+        "issues": issues,
+        "same_step": same_step,
     }
 
 

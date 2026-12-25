@@ -805,5 +805,96 @@
     }
    }
   }
- ]
+ ],
+ "issues": [
+  {
+   "kind": "mixed_up",
+   "a": {
+    "component": "researcher",
+    "conditions": [
+     "research_empty"
+    ]
+   },
+   "b": {
+    "component": "researcher->writer",
+    "conditions": [
+     "handoff_lost"
+    ]
+   },
+   "mixups": [
+    0
+   ],
+   "checks": [
+    "research_complete"
+   ],
+   "unsolved": 0
+  },
+  {
+   "kind": "mixed_up",
+   "a": {
+    "component": "researcher",
+    "conditions": [
+     "research_empty"
+    ]
+   },
+   "b": {
+    "component": "writer",
+    "conditions": [
+     "writer_ignores_sources"
+    ]
+   },
+   "mixups": [
+    1
+   ],
+   "checks": [
+    "research_complete"
+   ],
+   "unsolved": 0
+  },
+  {
+   "kind": "mixed_up",
+   "a": {
+    "component": "researcher->writer",
+    "conditions": [
+     "handoff_lost"
+    ]
+   },
+   "b": {
+    "component": "writer",
+    "conditions": [
+     "writer_ignores_sources"
+    ]
+   },
+   "mixups": [
+    2
+   ],
+   "checks": [
+    "handoff_notes"
+   ],
+   "unsolved": 0
+  },
+  {
+   "kind": "mixed_up",
+   "a": {
+    "component": "planner",
+    "conditions": [
+     "planner_drops_step"
+    ]
+   },
+   "b": {
+    "component": "researcher",
+    "conditions": [
+     "research_stale"
+    ]
+   },
+   "mixups": [
+    3
+   ],
+   "checks": [
+    "research_complete"
+   ],
+   "unsolved": 0
+  }
+ ],
+ "same_step": []
 }

@@ -1,0 +1,59 @@
+<!-- Design reference only. Numbers are fixed. Build the real screen from advice.json. -->
+<!doctype html><meta charset=utf-8><title>Prism issues: design reference</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..600&display=swap"><style>body{margin:0;background:#0A0A0B}button:focus-visible{outline:2px solid #F2F1EE;outline-offset:3px}</style><div id=r></div><script>class DCLogic{constructor(p){this.props=p}setState(o){Object.assign(this.state,o);draw()}}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'mixed', open: 0, research: false, handoff: false };
+  }
+  renderVals() {
+    const gone = 'The information is unavailable.';
+    const F = {
+      empty: { name: 'Search found nothing', fix: 'Fix the search', facts: 20, cites: 20, answer: gone },
+      lost: { name: 'Notes lost before the writer', fix: 'Fix the handoff', facts: 20, cites: 20, answer: gone },
+      drop: { name: 'Planner skipped a step', fix: 'Fix the planner', facts: 20, cites: 0, answer: 'Opening time: 9 a.m. Loan period: unavailable.' },
+      stale: { name: 'Search found old pages', fix: 'Update the search index', facts: 20, cites: 0, answer: 'Opening time: 10 a.m. Loan period: 14 days.' },
+      hidden: { name: "Writer couldn't see the sources", fix: 'Pass the sources to the writer', facts: 12, cites: 20, answer: gone }
+    };
+    const P = [['empty', 'lost', 'research'], ['drop', 'stale', 'research'], ['empty', 'hidden', 'research'], ['lost', 'hidden', 'handoff']];
+    const C = { research: 'research covers the question', handoff: 'notes reached the writer' };
+    const fires = { research: ['empty', 'drop'], handoff: ['lost'] };
+    const st = this.state;
+    const red = '#EF6A55', cyan = '#22B8CF';
+    const issues = P.map(([a, b, usual], n) => {
+      const ck = n === 0 && st.handoff && !st.research ? 'handoff' : usual;
+      const on = st[ck];
+      const same = F[a].answer === F[b].answer;
+      const apart = on || !same;
+      const aFails = fires[ck].includes(a);
+      const others = ck === 'research' ? 2 : 1;
+      return {
+        a: F[a], b: F[b], open: st.open === n,
+        toggle: () => this.setState({ open: st.open === n ? -1 : n }),
+        status: on ? 'Fixed' : 'Open', statusColor: on ? '#A9A8A4' : '#F2F1EE',
+        answerLabel: same ? 'Same answer' : 'Two wrong answers',
+        together: !apart,
+        up: apart ? 'none' : 'translate(-0.75px, 50%)', down: apart ? 'none' : 'translate(0.75px, -50%)',
+        tests: [{ name: 'Has the expected facts', a: F[a].facts, b: F[b].facts }, { name: 'Cites a source', a: F[a].cites, b: F[b].cites }],
+        check: C[ck], checkLabel: on ? 'Check added' : 'Missing check',
+        failFix: F[aFails ? a : b].fix, failColor: aFails ? red : cyan,
+        passFix: F[aFails ? b : a].fix, passColor: aFails ? cyan : red,
+        add: () => this.setState({ [ck]: !on }),
+        btn: on ? 'Remove check' : 'Add check', btnBg: on ? 'transparent' : '#F2F1EE', btnFg: on ? '#F2F1EE' : '#0A0A0B',
+        solves: 'Fixes ' + (others + 1) + ' issues'
+      };
+    });
+    const left = issues.filter((i) => i.status === 'Open').length;
+    const tab = (id, name, count) => ({ name, count, active: st.tab === id, line: st.tab === id ? '#F2F1EE' : 'transparent', color: st.tab === id ? '#F2F1EE' : '#A9A8A4', pick: () => this.setState({ tab: id }) });
+    return {
+      title: left === 0 ? 'All fixed' : left + (left === 1 ? ' issue' : ' issues'),
+      tabs: [tab('mixed', "Can't tell apart", left), tab('missed', 'Missed', 0), tab('unused', 'Unused tests', 1)],
+      showMixed: st.tab === 'mixed', showMissed: st.tab === 'missed', showUnused: st.tab === 'unused',
+      issues
+    };
+  }
+}
+const g=(o,p)=>p.trim().split('.').reduce((a,k)=>a?.[k],o);let H=[];
+function R(t,o){const m=t.match(/<sc-(for|if)\b[^>]*>/);if(!m)return t.replace(/{{(.*?)}}/g,(_,p)=>{const v=g(o,p);if(typeof v=='function'){H.push(v);return 'h'+(H.length-1)}return v});
+const k=m[1],i=m.index,re=new RegExp('<(/?)sc-'+k+'\\b[^>]*>','g');re.lastIndex=i;let d=0,x;while(x=re.exec(t)){d+=x[1]?-1:1;if(!d)break}
+const body=t.slice(i+m[0].length,x.index);let mid='';if(k=='if'){if(g(o,m[0].match(/value="{{(.*?)}}/)[1]))mid=R(body,o)}else{const as=m[0].match(/ as="(.*?)"/)[1];mid=g(o,m[0].match(/list="{{(.*?)}}/)[1]).map(v=>R(body,{...o,[as]:v})).join('')}
+return R(t.slice(0,i),o)+mid+R(t.slice(x.index+x[0].length),o)}const T="\n<div style=\"min-height: 1080px; box-sizing: border-box; background: #0A0A0B; color: #F2F1EE; font-family: 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; line-height: 1.45\">\n<div style=\"max-width: 1200px; box-sizing: border-box; margin: 0 auto; padding: 28px 32px 72px\">\n<header style=\"display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: baseline\">\n<span style=\"font-weight: 500; font-size: 18px\">Prism<\/span>\n<span style=\"color: #A9A8A4; font-size: 16px\">Research swarm, 280 runs<\/span>\n<\/header>\n\n<main style=\"margin-top: 56px\">\n<h1 aria-live=\"polite\" style=\"margin: 0; font-weight: 300; font-size: clamp(48px, 6.7vw, 86px); line-height: 1; letter-spacing: -0.035em\">{{title}}<\/h1>\n\n<div role=\"group\" aria-label=\"Issue type\" style=\"margin-top: 40px; display: flex; flex-wrap: wrap; gap: 0 36px; border-bottom: 1px solid #34343A\">\n<sc-for list=\"{{tabs}}\" as=\"t\" hint-placeholder-count=\"3\">\n<button type=\"button\" onClick=\"{{t.pick}}\" aria-pressed=\"{{t.active}}\" style=\"font: inherit; font-weight: 500; background: none; border: 0; border-bottom: 2px solid {{t.line}}; margin-bottom: -1px; padding: 12px 0; min-height: 48px; color: {{t.color}}; cursor: pointer\">{{t.name}} {{t.count}}<\/button>\n<\/sc-for>\n<\/div>\n\n<sc-if value=\"{{showMixed}}\" hint-placeholder-val=\"{{ true }}\">\n<div>\n<sc-for list=\"{{issues}}\" as=\"i\" hint-placeholder-count=\"4\">\n<article style=\"border-bottom: 1px solid #34343A\">\n<h2 style=\"margin: 0; font: inherit\">\n<button type=\"button\" onClick=\"{{i.toggle}}\" aria-expanded=\"{{i.open}}\" style=\"width: 100%; box-sizing: border-box; font: inherit; text-align: left; background: none; border: 0; color: #F2F1EE; padding: 22px 0; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline\">\n<span style=\"flex: 1 1 260px; font-size: 22px; line-height: 1.25; color: #EF6A55\">{{i.a.name}}<\/span>\n<span style=\"flex: 1 1 260px; font-size: 22px; line-height: 1.25; color: #22B8CF\"><span style=\"color: #A9A8A4\">or <\/span>{{i.b.name}}<\/span>\n<span style=\"flex: 0 0 64px; color: {{i.statusColor}}\">{{i.status}}<\/span>\n<\/button>\n<\/h2>\n<sc-if value=\"{{i.open}}\" hint-placeholder-val=\"{{ false }}\">\n<div style=\"padding: 8px 0 40px; display: flex; flex-direction: column; gap: 32px\">\n<div>\n<p style=\"margin: 0 0 10px; color: #A9A8A4\">{{i.answerLabel}}<\/p>\n<div style=\"display: grid; grid-template-rows: 1fr 1fr; isolation: isolate; font-weight: 300; font-size: clamp(28px, 4.2vw, 52px); line-height: 1.15; letter-spacing: -0.025em\">\n<p style=\"margin: 0; padding: 4px 0; mix-blend-mode: plus-lighter; color: #E5533D; transform: {{i.up}}; transition: transform 1000ms cubic-bezier(.16,1,.3,1)\">{{i.a.answer}}<\/p>\n<p aria-hidden=\"{{i.together}}\" style=\"margin: 0; padding: 4px 0; mix-blend-mode: plus-lighter; color: #1AACC2; transform: {{i.down}}; transition: transform 1000ms cubic-bezier(.16,1,.3,1)\">{{i.b.answer}}<\/p>\n<\/div>\n<\/div>\n<div style=\"display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 32px 72px\">\n<div>\n<h3 style=\"margin: 0 0 6px; font-size: 17px; font-weight: 500\">Your tests<\/h3>\n<sc-for list=\"{{i.tests}}\" as=\"t\" hint-placeholder-count=\"2\">\n<div style=\"display: flex; gap: 16px; padding: 9px 0; border-top: 1px solid #242428\">\n<span style=\"flex: 1 1 auto; color: #C9C8C4\">{{t.name}}<\/span>\n<span style=\"color: #EF6A55; white-space: nowrap\">{{t.a}}/20 failed<\/span>\n<span style=\"color: #22B8CF; white-space: nowrap\">{{t.b}}/20 failed<\/span>\n<\/div>\n<\/sc-for>\n<\/div>\n<div>\n<h3 style=\"margin: 0 0 6px; font-size: 17px; font-weight: 500\">{{i.checkLabel}}: {{i.check}}<\/h3>\n<div style=\"display: flex; gap: 16px; padding: 9px 0; border-top: 1px solid #242428\"><span style=\"flex: 0 0 64px; color: #C9C8C4\">Fails<\/span><span style=\"color: {{i.failColor}}\">{{i.failFix}}<\/span><\/div>\n<div style=\"display: flex; gap: 16px; padding: 9px 0; border-top: 1px solid #242428\"><span style=\"flex: 0 0 64px; color: #C9C8C4\">Passes<\/span><span style=\"color: {{i.passColor}}\">{{i.passFix}}<\/span><\/div>\n<div style=\"margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center\">\n<button type=\"button\" onClick=\"{{i.add}}\" style=\"font: inherit; font-weight: 500; min-height: 48px; padding: 10px 22px; border: 1px solid #F2F1EE; border-radius: 2px; background: {{i.btnBg}}; color: {{i.btnFg}}; cursor: pointer\">{{i.btn}}<\/button>\n<span style=\"color: #A9A8A4\">{{i.solves}}<\/span>\n<\/div>\n<\/div>\n<\/div>\n<\/div>\n<\/sc-if>\n<\/article>\n<\/sc-for>\n<\/div>\n<\/sc-if>\n\n<sc-if value=\"{{showMissed}}\" hint-placeholder-val=\"{{ false }}\">\n<p style=\"margin: 0; padding: 28px 0; font-size: 22px\">None. Your tests caught all 6 failures we caused.<\/p>\n<\/sc-if>\n\n<sc-if value=\"{{showUnused}}\" hint-placeholder-val=\"{{ false }}\">\n<div style=\"padding: 24px 0; border-bottom: 1px solid #34343A\">\n<h2 style=\"margin: 0; font-size: 22px; font-weight: 400\">Answer is nonempty<\/h2>\n<p style=\"margin: 6px 0 0; color: #A9A8A4\">Never failed in any of our 280 runs.<\/p>\n<\/div>\n<\/sc-if>\n<\/main>\n<\/div>\n<\/div>\n";const c=new Component({});function draw(){H=[];r.innerHTML=R(T,c.renderVals());r.querySelectorAll("[onclick]").forEach(e=>{const f=H[+e.getAttribute("onclick").slice(1)];e.removeAttribute("onclick");e.onclick=f})}draw()</script>
