@@ -29,28 +29,55 @@ def decode(value):
 
 
 class Journal:
-    def __init__(self, file, settings, resume):
+    def __init__(self, file):
         self.file = file
         self.attempts = 0
         self.finished = []
+        self.completed = False
         records = self.read_records()
         first = next(records, None)
-        if first is None:
-            if resume:
-                raise ValueError("The checkpoint has no experiment settings.")
-            self.append({"settings": settings})
-            return
-        if not resume:
-            raise ValueError("A checkpoint already exists. Use --resume or a different --out.")
-        if first != {"settings": settings}:
-            raise ValueError("The checkpoint settings changed. Resume with the original cases, tests, faults, and limits.")
+        self.settings = first.get("settings") if first is not None else None
+        if first is not None and not isinstance(self.settings, dict):
+            raise ValueError("The checkpoint has invalid experiment settings.")
         for record in records:
-            if record == {"started": True}:
+            if self.completed:
+                raise ValueError("The checkpoint contains records after the completed run.")
+            if record == {"completed": True}:
+                self.completed = True
+            elif record == {"started": True}:
                 self.attempts += 1
             elif "row" in record and len(self.finished) < self.attempts:
                 self.finished.append(record)
             else:
                 raise ValueError("The checkpoint contains an invalid run record.")
+
+    def check_mode(self, path, settings, *, resume, restart):
+        if resume:
+            if self.settings is None:
+                raise ValueError("The checkpoint has no experiment settings.")
+            if self.settings != settings:
+                raise ValueError("The checkpoint settings changed. Resume with the original cases, tests, faults, and limits.")
+        elif self.settings is not None and not (restart or self.completed or self.has_legacy_results(path.parent)):
+            raise ValueError("The previous run was interrupted. Use --resume to continue or --restart to start over.")
+
+    def has_legacy_results(self, directory):
+        """Recognize completed checkpoints from before the completion marker."""
+        if not self.finished or not all((directory / name).is_file() for name in ("advice.json", "report.json")):
+            return False
+        try:
+            runs = json.loads((directory / "runs.json").read_text(encoding="utf-8"))["runs"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        return runs == [entry["row"] for entry in self.finished]
+
+    def reset(self, settings):
+        self.file.seek(0)
+        self.file.truncate()
+        self.attempts = 0
+        self.finished.clear()
+        self.completed = False
+        self.settings = settings
+        self.append({"settings": settings})
 
     def read_records(self):
         while True:
@@ -83,9 +110,14 @@ class Journal:
         self.append(record)
         self.finished.append(record)
 
+    def complete(self):
+        if not self.completed:
+            self.append({"completed": True})
+            self.completed = True
+
 
 @contextmanager
-def open_journal(path, settings, resume):
+def open_journal(path, resume):
     with path.open("r+b" if resume else "a+b") as file:
         file.seek(0)
         try:
@@ -100,4 +132,4 @@ def open_journal(path, settings, resume):
         except OSError as error:
             raise OSError("Another Prism run may be using this checkpoint.") from error
         file.seek(0)
-        yield Journal(file, settings, resume)
+        yield Journal(file)

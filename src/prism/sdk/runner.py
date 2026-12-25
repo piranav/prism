@@ -12,10 +12,10 @@ from .tracing import Recording, Run, active, begin, end, error_text, snapshot
 PHASES = ("select", "fresh")
 HEALTHY = {"id": "healthy", "label": "Healthy", "component": None, "what_we_did": "Ran the agent as usual."}
 BUILT_INS = (
-    ("empty", "returned nothing", "Check how the step builds its output."),
-    ("error", "raised an error", "Check the error from this step and how the caller handles it."),
-    ("input_lost", "lost its input", "Check the arguments passed into the step."),
-    ("stale", "returned an earlier case's output", "Check that the step refreshes its output for each input."),
+    ("empty", "returned nothing", "Check what the {step} returns"),
+    ("error", "raised an error", "Check the error from the {step} and how its caller handles it"),
+    ("input_lost", "lost its input", "Check the arguments passed to the {step}"),
+    ("stale", "returned an earlier case's output", "Check how the {step} refreshes its output for each input"),
 )
 
 
@@ -117,7 +117,7 @@ def stale_values(jobs, baselines, step):
 
 def plan_faults(components, experiment, jobs, baselines):
     faults = [
-        Fault(f"builtin:{name}:{kind}", name, f"{name} {description}.", fix, kind)
+        Fault(f"builtin:{name}:{kind}", name, f"{name} {description}", fix.format(step=name), kind)
         for name in components for kind, description, fix in BUILT_INS
     ] + experiment.faults
     planned, skipped = [], []
@@ -146,7 +146,7 @@ def plan_faults(components, experiment, jobs, baselines):
             reason = reasons.get(fault.kind, "the step never ran")
             if not any(fault.step in steps for steps in baselines):
                 reason = "the step never ran"
-            skipped.append(f"Skipped {fault.cause} In {len(baselines)} healthy runs, {reason}.")
+            skipped.append(f"Skipped {fault.cause}. In {len(baselines)} healthy runs, {reason}.")
     return planned, skipped
 
 
@@ -242,7 +242,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
 
     for fault, eligible, stale in planned:
         if len(eligible) != len(jobs):
-            announce(f"{fault.cause} Applicable to {len(eligible)}/{len(jobs)} matched healthy runs.")
+            announce(f"{fault.cause}. Applicable to {len(eligible)}/{len(jobs)} matched healthy runs.")
         for index, job in enumerate(jobs):
             if saved_row(job, fault.id) is not None:
                 continue
