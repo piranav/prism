@@ -1,12 +1,18 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, Lock
 
 import pytest
 
 from prism import sdk
 from prism.report import check as check_contract
 from prism.sdk import runner
+from prism.sdk import cli, tracing
 from prism.sdk.api import Case, Fault, registration
 from prism.sdk.cli import main
 from prism.sdk.runner import capture
@@ -29,6 +35,7 @@ def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
             await both_started.wait()
             return topic.upper()
 
+        @sdk.step("answer")
         async def answer(topic):
             return await lookup(topic)
 
@@ -36,13 +43,284 @@ def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
             capture(answer, Case("hours", {"answer": "HOURS"})),
             capture(answer, Case("rooms", {"answer": "ROOMS"})),
         )
-        assert [entry.output for entry in left.trace] == ["HOURS"]
-        assert [entry.output for entry in right.trace] == ["ROOMS"]
+        assert [(entry.output, entry.parent) for entry in left.trace] == [("HOURS", None), ("HOURS", 0)]
+        assert [(entry.output, entry.parent) for entry in right.trace] == [("ROOMS", None), ("ROOMS", 0)]
         assert left.step("lookup").input == {"topic": "hours"}
         assert right.step("lookup").input == {"topic": "rooms"}
         assert await lookup("outside") == "OUTSIDE"
 
     asyncio.run(scenario())
+
+
+def test_unsafe_steps_record_the_input_and_never_call_the_real_function():
+    live_calls = []
+
+    @sdk.step("send email", live=False, substitute={"receipt": "test"})
+    def send_email(address):
+        live_calls.append(("email", address))
+        return {"receipt": "live"}
+
+    @sdk.step("charge card", live=False, substitute=None)
+    async def charge_card(address):
+        live_calls.append(("charge", address))
+        return "live charge"
+
+    async def answer(address):
+        await charge_card(address)
+        return send_email(address)
+
+    injected = Fault("test:error", "send email", "No receipt", "Look at the receipt", "error")
+    run = asyncio.run(capture(answer, Case("test@example.invalid", {}), fault=injected))
+    assert run.output == {"receipt": "test"}
+    assert [(entry.name, entry.input, entry.output, entry.live) for entry in run.trace] == [
+        ("charge card", {"address": "test@example.invalid"}, None, False),
+        ("send email", {"address": "test@example.invalid"}, {"receipt": "test"}, False),
+    ]
+    assert live_calls == []
+    assert send_email("test@example.invalid") == {"receipt": "live"}
+    assert asyncio.run(charge_card("test@example.invalid")) == "live charge"
+    assert live_calls == [("email", "test@example.invalid"), ("charge", "test@example.invalid")]
+    with pytest.raises(ValueError, match="Provide a substitute value"):
+        sdk.step("another unsafe call", live=False)
+
+
+def test_unsafe_substitutes_are_copied_for_every_call_and_run():
+    template = {"receipts": []}
+
+    @sdk.step("send email", live=False, substitute=template)
+    async def send_email(address):
+        pytest.fail("The real email function ran.")
+
+    async def answer(address):
+        first = await send_email(address)
+        first["receipts"].append(address)
+        second = await send_email(address)
+        assert second == {"receipts": []}
+        return first
+
+    first = asyncio.run(capture(answer, Case("first", {})))
+    second = asyncio.run(capture(answer, Case("second", {})))
+    assert first.output == {"receipts": ["first"]}
+    assert second.output == {"receipts": ["second"]}
+    assert [step.output for step in first.trace] == [{"receipts": []}, {"receipts": []}]
+    assert template == {"receipts": []}
+
+
+def test_noncopyable_substitute_is_rejected_at_declaration():
+    with pytest.raises(ValueError, match="Cannot copy the substitute for step 'send email'"):
+        sdk.step("send email", live=False, substitute={"lock": Lock()})
+
+    class SharedValue:
+        def __deepcopy__(self, memo):
+            return self
+
+    with pytest.raises(ValueError, match="shares a mutable value"):
+        sdk.step("send email", live=False, substitute=[SharedValue()])
+
+
+def test_unsafe_step_uses_substitute_in_background_thread_during_run():
+    @sdk.step("send email", live=False, substitute="test receipt")
+    def send_email(address):
+        return "live receipt"
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        def answer(address):
+            return executor.submit(send_email, address).result(timeout=5)
+
+        run = asyncio.run(capture(answer, Case("address", {}), declared=["send email"], announce=lambda _: None))
+        assert run.output == "test receipt"
+        assert executor.submit(send_email, "address").result(timeout=5) == "live receipt"
+
+
+def test_unsafe_step_stays_substituted_after_agent_run_finishes(tmp_path, monkeypatch):
+    monkeypatch.setattr(tracing, "_keep_substitutes", Event())
+    source = tmp_path / "checks.py"
+    source.touch()
+    release_thread = Event()
+    pending = []
+
+    @sdk.step("send email", live=False, substitute="test receipt")
+    def send_email(address):
+        return "live receipt"
+
+    @sdk.step("charge card", live=False, substitute="test charge")
+    async def charge_card(account):
+        return "live charge"
+
+    @sdk.step("lookup")
+    def lookup(query):
+        return query
+
+    def late_email(address):
+        assert release_thread.wait(timeout=5)
+        return send_email(address)
+
+    async def late_charge(release_task, account):
+        await release_task.wait()
+        return await charge_card(account)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        async def answer(query):
+            if not pending:
+                release_task = asyncio.Event()
+                pending.append((
+                    release_task,
+                    asyncio.create_task(late_charge(release_task, query)),
+                    executor.submit(late_email, query),
+                ))
+            return lookup(query)
+
+        async def checks(run):
+            if not release_thread.is_set():
+                release_task, task, future = pending[0]
+                # Tests run after the individual agent trace has closed.
+                release_thread.set()
+                release_task.set()
+                assert future.result(timeout=5) == "test receipt"
+                assert await task == "test charge"
+            assert run.output == run.input
+
+        def register_checks(path):
+            sdk.agent(answer, source="simulated")
+            sdk.case("hours")
+            sdk.test(checks)
+
+        monkeypatch.setattr(cli.runpy, "run_path", register_checks)
+        assert main(["run", str(source), "--yes", "--repeats", "1", "--out", str(tmp_path / "out")]) == 0
+        assert executor.submit(send_email, "hours").result(timeout=5) == "test receipt"
+        assert asyncio.run(charge_card("hours")) == "test charge"
+
+
+@pytest.mark.parametrize("entrypoint", ("prism run", "healthy.py"))
+def test_late_threads_remain_substituted_until_the_process_exits(tmp_path, entrypoint):
+    root = QUICKSTART.parents[2]
+    (tmp_path / "late_fixture.py").write_text(
+        '''
+from contextvars import copy_context
+from pathlib import Path
+from threading import Event, Thread
+from time import sleep
+
+import prism
+
+experiment_returned = Event()
+threads = []
+
+@prism.step("send email", live=False, substitute="test receipt")
+def send_email():
+    Path("live-call").touch()
+    return "live receipt"
+
+def late_call(call, name):
+    assert experiment_returned.wait(10)
+    sleep(2)
+    Path(name).write_text(call())
+
+@prism.step("lookup")
+def lookup(question):
+    return question
+
+def answer(question):
+    if not threads:
+        copied = copy_context()
+        threads.extend((
+            Thread(target=late_call, args=(send_email, "plain-thread")),
+            Thread(target=late_call, args=(lambda: copied.run(send_email), "copied-context")),
+        ))
+        for thread in threads:
+            thread.start()
+    return lookup(question)
+
+def register(*, source="simulated"):
+    prism.agent(answer, source=source)
+    prism.case("hours")
+    prism.test(check_answer)
+
+def check_answer(run):
+    assert run.output == run.input
+''',
+        encoding="utf-8",
+    )
+    (tmp_path / "checks.py").write_text("from late_fixture import register\nregister()\n", encoding="utf-8")
+    program = '''
+from pathlib import Path
+import sys
+
+sys.path[:0] = sys.argv[1:4]
+from late_fixture import experiment_returned, register, send_email
+
+assert send_email() == "live receipt"
+Path("live-call").unlink()
+try:
+    if sys.argv[4] == "prism run":
+        from prism.sdk.cli import main
+        code = main(["run", "checks.py", "--yes", "--repeats", "1"])
+    else:
+        import healthy
+        healthy.register = register
+        code = healthy.main(source="simulated")
+finally:
+    experiment_returned.set()
+raise SystemExit(code)
+'''
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")}
+    result = subprocess.run([
+        sys.executable, "-I", "-c", program, str(root / "src"), str(tmp_path),
+        str(root / "agents" / "claude_live"), entrypoint,
+    ], cwd=tmp_path, env=environment, text=True, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "plain-thread").read_text() == "test receipt"
+    assert (tmp_path / "copied-context").read_text() == "test receipt"
+    assert not (tmp_path / "live-call").exists()
+
+
+@pytest.mark.parametrize(("kind", "expected"), [
+    ("empty", [None, None]),
+    ("error", ["RuntimeError: The step failed."] * 2),
+    ("input_lost", [None, None]),
+    ("stale", ["earlier", "earlier"]),
+    ("custom", ["custom first", "custom second"]),
+])
+def test_fault_applies_to_every_call(kind, expected):
+    @sdk.step("lookup")
+    async def lookup(topic):
+        return topic
+
+    async def answer(question):
+        results = []
+        for topic in ("first", "second"):
+            try:
+                results.append(await lookup(topic))
+            except RuntimeError as error:
+                results.append(f"RuntimeError: {error}")
+        return results
+
+    async def custom(original, topic):
+        return f"custom {await original(topic)}"
+
+    fault = Fault(kind, "lookup", "Lookup fault", "Check the lookup", kind, custom)
+    run = asyncio.run(capture(answer, Case("question", {}), fault, stale_output="earlier"))
+    assert run.output == expected
+    assert len(run.trace) == 2
+    if kind == "input_lost":
+        assert [entry.input for entry in run.trace] == [{"topic": None}, {"topic": None}]
+
+
+def test_wrapper_filter_uses_each_call_and_skips_whole_agent_and_substitutes():
+    nesting = [
+        [["agent", None, True], ["wrapper", 0, True], ["leaf", 1, True], ["unsafe", 0, False]],
+        [["agent", None, True], ["wrapper", 0, True], ["leaf", 1, True], ["unsafe", 0, False],
+         ["maybe_wrapper", None, True], ["leaf", 4, True]],
+        [["agent", None, True], ["maybe_wrapper", 0, True]],
+    ]
+    contains, excluded = runner.fault_boundaries(nesting, "agent")
+    assert set(contains) == {
+        ("agent", "wrapper"), ("wrapper", "leaf"), ("agent", "unsafe"),
+        ("maybe_wrapper", "leaf"), ("agent", "maybe_wrapper"),
+    }
+    assert set(excluded) == {"agent", "wrapper", "unsafe"}
+    assert excluded["wrapper"] == "it only wrapped 'leaf' in all 2 healthy calls"
 
 
 def test_fault_metadata_does_not_reach_the_agent_or_tests(tmp_path):
@@ -139,6 +417,10 @@ def test_max_runs_refuses_the_declared_ceiling_before_any_agent_runs(tmp_path, c
     assert "The plan needs 40 agent runs. --max-runs allows 7." in capsys.readouterr().err
     assert main(["run", str(SWARM), "--yes", "--out", str(out), "--max-runs", "100"]) == 1
     captured = capsys.readouterr()
+    assert (
+        "Prism will run your agent up to 104 times and break it on purpose. "
+        "Any real emails, payments or database changes will happen each time. Use test accounts."
+    ) in captured.out
     assert "At most 104 agent runs total" in captured.out
     assert "The plan needs 104 agent runs. --max-runs allows 100." in captured.err
     assert not out.exists()

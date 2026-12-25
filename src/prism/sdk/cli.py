@@ -17,6 +17,7 @@ from .api import registration
 from .journal import open_journal
 from .runner import RunStopped, healthy_count, planned_ceiling, run_experiment
 from .settings import configuration, discover_steps
+from .tracing import keep_substitutes_until_exit
 from .viewer import serve
 
 
@@ -35,6 +36,9 @@ def confirm_plan(healthy, ceiling, limit, yes, *, attempts=0, completed=0):
     else:
         needed = attempts + max(0, ceiling - completed)
         total = f"At most {needed} agent runs total."
+    upcoming = max(0, (limit if ceiling is None else needed) - attempts)
+    print(f"Prism will run your agent up to {upcoming} times and break it on purpose. "
+          "Any real emails, payments or database changes will happen each time. Use test accounts.", flush=True)
     print(f"{total} {healthy} healthy runs planned, {completed} runs already finished, limit {limit}. "
           "Agent runs may cost money.", flush=True)
     if needed > limit:
@@ -85,6 +89,7 @@ def run_command(args):
                              completed=len(journal.finished) if args.resume else 0)
             if not args.resume:
                 journal.reset(settings)
+            keep_substitutes_until_exit()
             data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
             advice = advise(data, experiment.have)
             report = build(data)
