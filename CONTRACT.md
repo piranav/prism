@@ -33,6 +33,7 @@ An agent run writes **runs.json** -> `src/prism/` turns it into **advice.json** 
 - `healthy` is always the first condition.
 - Every run lists every signal. Never guess a missing value: repeat the run.
 - `phase`: `select` runs choose the tests. `fresh` runs only check that choice.
+- Optional `system.contains`: `[[outer, inner], ...]`, which step runs directly inside which.
 - `source`: `simulated` if any model output is faked, `recorded` if a real model ran.
 - Optional run fields: `input` (what the user asked) and `output` (what the user got), as plain text.
 - Optional condition fields: `cause` ("The search found nothing") and `fix` ("Fix the search").
@@ -70,7 +71,7 @@ See `results/advice.json` for a real one.
   - `kind`: `mixed_up` or `unnoticed` (the tests missed it; `a` is healthy).
   - `a`, `b`: a `component` and its `conditions`. `mixups`: indexes into `mixups[]`, clearest first.
   - `checks`: the checks that solve it. `unsolved`: how many of its mix-ups no check solves.
-- `same_step[]`: mix-ups inside one step. The developer already knows where to look, so these are
+- `same_step[]`: mix-ups inside one step, or between a step and one that runs inside it. The developer already knows where to look, so these are
   not issues. Show them only in the detail.
 - `add[]`: the checks to add and which mix-ups each one solves.
 - `no_help[]`: tests they have that separated nothing we tried.

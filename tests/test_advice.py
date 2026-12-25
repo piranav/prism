@@ -70,3 +70,25 @@ def test_each_missed_step_is_its_own_issue():
     raw["conditions"][1]["component"], raw["conditions"][2]["component"] = "planner", "writer"
     kinds = [i["kind"] for i in advise(raw, ["x"])["issues"]]
     assert kinds.count("unnoticed") == 2 and kinds.count("mixed_up") == 1
+
+
+def test_a_step_and_what_runs_inside_it_are_one_place():
+    d = {"healthy": {"x": 0}, "team": {"x": 5}, "agent": {"x": 5}, "tool": {"x": 5}, "writer": {"x": 5}}
+    raw = data(d, d)
+    for c in raw["conditions"][1:]:
+        c["component"] = c["id"]
+    raw["system"]["contains"] = [["team", "agent"], ["agent", "tool"], ["agent", "agent"]]
+    a = advise(raw, ["x"])
+    assert [(i["a"]["component"], i["b"]["component"]) for i in a["issues"]] == [
+        ("team", "writer"), ("agent", "writer"), ("tool", "writer")]
+    assert len(a["same_step"]) == 3  # team/agent, agent/tool and team/tool
+
+
+def test_two_steps_side_by_side_inside_one_step_stay_apart():
+    d = {"healthy": {"x": 0}, "search": {"x": 5}, "write": {"x": 5}}
+    raw = data(d, d)
+    for c in raw["conditions"][1:]:
+        c["component"] = c["id"]
+    raw["system"]["contains"] = [["team", "search"], ["team", "write"]]
+    a = advise(raw, ["x"])
+    assert len(a["issues"]) == 1 and a["same_step"] == []

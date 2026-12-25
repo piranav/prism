@@ -29,6 +29,8 @@ def check(data):
     conditions, signals = data["conditions"], data["signals"]
     need(len(conditions) >= 2, "need healthy plus at least one break")
     need(len(signals) >= 1, "need at least one signal")
+    need(all(isinstance(pair, list) and len(pair) == 2 for pair in data["system"].get("contains", [])),
+         "system.contains must be a list of [outer, inner] pairs")
     need(conditions[0].get("id") == "healthy", "the first condition must be healthy")
     for kind, items, fields in (
         ("condition", conditions, ("id", "label", "component", "what_we_did")),
