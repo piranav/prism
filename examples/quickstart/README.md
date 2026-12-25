@@ -5,13 +5,14 @@
 
 From the repository root, install Prism in a clean virtual environment and run
 the included library example. The example uses an in-memory dictionary and
-needs no API key.
+needs no API key. The lookup and answer formatter are separate steps.
+The existing answer test can fail when either step breaks.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-prism run examples/quickstart/prism_checks.py --yes --max-runs 40
+prism run examples/quickstart/prism_checks.py --yes --max-runs 72
 prism check .prism/runs.json
 ```
 
@@ -50,6 +51,11 @@ Use `source="simulated"` when registering an agent with fake model outputs.
 Omit `--yes` to review the maximum run count and confirm it before the agent
 starts. Agent runs may cost money. `--max-runs` caps the combined total,
 including both selection and fresh runs and any interrupted attempts.
+Prism loads the configuration in a fresh process for each agent run.
+`--max-steps` allows up to 50 step calls by default, including nested and
+repeated calls. `--timeout` gives the agent 120 seconds by default before
+scoring begins. Exceeding either limit ends the run and records a crash.
+The crash is shown as a failure for each test that could not run.
 `--repeats` controls the repetitions per case in each phase.
 
 Prism saves each finished run in `.prism/checkpoint.jsonl`. After a stop, add
@@ -61,7 +67,7 @@ input is replaced with `None` while preserving the function's argument shape.
 A stale reply uses a checkpointable Python value from an earlier healthy
 execution of a different case in the same phase. Conditions use the same case schedule even when a fault cannot
 apply to every case. The runner prints how many healthy cases each partial
-fault fits.
+fault fits. A fault run where the fault did not apply has `applied: false`.
 
 `runs.json` includes `system.contains` with the direct outer and inner steps
 observed during healthy runs. Prism skips faults on the registered agent and

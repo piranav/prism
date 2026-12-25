@@ -9,11 +9,16 @@ def lookup(topic):
     return CATALOG.get(topic)
 
 
+@prism.step("format answer")
+def format_answer(fact):
+    if fact is None:
+        return "I couldn't find that information."
+    return f"The library has this information: {fact}"
+
+
 def answer(topic):
     try:
         result = lookup(topic)
     except RuntimeError:
         result = None
-    if result is None:
-        return "I couldn't find that information."
-    return result
+    return format_answer(result)

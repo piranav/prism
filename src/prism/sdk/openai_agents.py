@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 try:
-    from agents import Agent, Model, RunConfig, RunHooks, Runner, Usage, handoff
+    from agents import Agent, FunctionTool, Model, RunConfig, RunHooks, Runner, Usage, handoff
     from agents.items import ModelResponse, TResponseOutputItem
     from pydantic import TypeAdapter
 except ImportError as error:
@@ -98,12 +98,29 @@ def _declare_graph(roots):
             continue
         seen.add(id(current))
         declare_step(current.name)
+        for tool in current.tools:
+            if isinstance(tool, FunctionTool):
+                declare_step(f"tool {tool.name}")
         for target in current.handoffs:
             target_name = target.name if isinstance(target, Agent) else target.agent_name
             declare_step(_handoff_name(current.name, target_name))
             declare_step(target_name)
             if isinstance(target, Agent):
                 pending.append(target)
+
+
+def _wrap_tool(tool):
+    if not isinstance(tool, FunctionTool):
+        return tool
+
+    async def invoke(context, arguments):
+        @step(f"tool {tool.name}")
+        async def call(arguments):
+            return await tool.on_invoke_tool(context, arguments)
+
+        return await call(arguments)
+
+    return replace(tool, on_invoke_tool=invoke)
 
 
 def _clone_graph(starting_agent, config, turns):
@@ -120,7 +137,8 @@ def _clone_graph(starting_agent, config, turns):
             if defaults is not None:
                 model_settings = defaults.resolve(model_settings)
         copy = original.clone(model=_TracedModel(original.name, model, turns),
-                              model_settings=model_settings, handoffs=[])
+                              model_settings=model_settings, handoffs=[],
+                              tools=[_wrap_tool(tool) for tool in original.tools])
         clones[id(original)] = copy
         copy.handoffs.extend(wrap_transfer(transfer) for transfer in original.handoffs)
         return copy

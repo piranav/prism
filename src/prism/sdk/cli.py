@@ -3,8 +3,8 @@
 import argparse
 import asyncio
 import json
-import runpy
 import sys
+from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -13,12 +13,12 @@ from prism.advice import advise
 from prism.report import build
 from prism.show import print_advice
 
-from .api import registration
 from .journal import open_journal
 from .runner import RunStopped, healthy_count, planned_ceiling, run_experiment
-from .settings import configuration, discover_steps
+from .settings import configuration
 from .tracing import keep_substitutes_until_exit
 from .viewer import serve
+from .worker import DEFAULT_MAX_STEPS, DEFAULT_TIMEOUT, SupervisedRuns, load_experiment
 
 
 def positive_int(value):
@@ -26,6 +26,13 @@ def positive_int(value):
     if number < 1:
         raise argparse.ArgumentTypeError("Use an integer greater than zero.")
     return number
+
+
+def positive_seconds(value):
+    seconds = float(value)
+    if not isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("Use a finite number of seconds greater than zero.")
+    return seconds
 
 
 def confirm_plan(healthy, ceiling, limit, yes, *, attempts=0, completed=0):
@@ -66,11 +73,8 @@ def run_command(args):
     path = args.configuration.resolve()
     sys.path.insert(0, str(path.parent))
     try:
-        with registration() as experiment:
-            runpy.run_path(str(path))
-        experiment.validate()
-        discover_steps(experiment)
-        settings = configuration(experiment, path, args.repeats, args.max_runs)
+        experiment = load_experiment(path)
+        settings = configuration(experiment, path, args.repeats, args.max_runs, args.max_steps, args.timeout)
         print(f"Source: {experiment.source}.")
         healthy = healthy_count(experiment, args.repeats)
         ceiling = planned_ceiling(experiment, args.repeats)
@@ -90,7 +94,8 @@ def run_command(args):
             if not args.resume:
                 journal.reset(settings)
             keep_substitutes_until_exit()
-            data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
+            execute = SupervisedRuns(path, args.max_steps, args.timeout)
+            data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal, execute=execute))
             advice = advise(data, experiment.have)
             report = build(data)
             write_results(args.out, data, advice, report)
@@ -115,6 +120,10 @@ def main(argv=None):
     run.add_argument("configuration", type=Path, help="Python file that registers the experiment")
     run.add_argument("--yes", action="store_true", help="skip confirmation")
     run.add_argument("--max-runs", type=positive_int, default=200, help="maximum total agent runs (default: 200)")
+    run.add_argument("--max-steps", type=positive_int, default=DEFAULT_MAX_STEPS,
+                     help=f"maximum step calls per agent run (default: {DEFAULT_MAX_STEPS})")
+    run.add_argument("--timeout", type=positive_seconds, default=DEFAULT_TIMEOUT,
+                     help=f"maximum seconds per agent run (default: {DEFAULT_TIMEOUT})")
     run.add_argument("--repeats", type=positive_int, default=2, help="runs per case, phase, and condition (default: 2)")
     run.add_argument("--out", type=Path, default=Path(".prism"), help="output directory (default: .prism)")
     mode = run.add_mutually_exclusive_group()
