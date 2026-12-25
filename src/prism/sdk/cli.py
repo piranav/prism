@@ -70,18 +70,26 @@ def run_command(args):
         print(f"Source: {experiment.source}.")
         healthy = healthy_count(experiment, args.repeats)
         ceiling = planned_ceiling(experiment, args.repeats)
-        if not args.resume:
+        checkpoint = args.out / "checkpoint.jsonl"
+        confirmed = not args.resume and not checkpoint.exists()
+        if confirmed:
             confirm_plan(healthy, ceiling, args.max_runs, args.yes)
+        if not args.resume:
             args.out.mkdir(parents=True, exist_ok=True)
 
-        with open_journal(args.out / "checkpoint.jsonl", settings, args.resume) as journal:
-            if args.resume:
+        with open_journal(checkpoint, args.resume) as journal:
+            journal.check_mode(checkpoint, settings, resume=args.resume, restart=args.restart)
+            if not confirmed:
                 confirm_plan(healthy, ceiling, args.max_runs, args.yes,
-                             attempts=journal.attempts, completed=len(journal.finished))
+                             attempts=journal.attempts if args.resume else 0,
+                             completed=len(journal.finished) if args.resume else 0)
+            if not args.resume:
+                journal.reset(settings)
             data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
             advice = advise(data, experiment.have)
             report = build(data)
             write_results(args.out, data, advice, report)
+            journal.complete()
     finally:
         sys.path.pop(0)
     print(f"Advice from {len(data['runs'])} {data['source']} agent runs.")
@@ -101,10 +109,12 @@ def main(argv=None):
     run = commands.add_parser("run", help="run tests against a Python agent")
     run.add_argument("configuration", type=Path, help="Python file that registers the experiment")
     run.add_argument("--yes", action="store_true", help="skip confirmation")
-    run.add_argument("--max-runs", type=positive_int, default=100, help="maximum total agent runs (default: 100)")
+    run.add_argument("--max-runs", type=positive_int, default=200, help="maximum total agent runs (default: 200)")
     run.add_argument("--repeats", type=positive_int, default=2, help="runs per case, phase, and condition (default: 2)")
     run.add_argument("--out", type=Path, default=Path(".prism"), help="output directory (default: .prism)")
-    run.add_argument("--resume", action="store_true", help="continue a checkpoint with the original settings")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--resume", action="store_true", help="continue a checkpoint with the original settings")
+    mode.add_argument("--restart", action="store_true", help="discard the checkpoint and start fresh")
     viewer = commands.add_parser("open", help="serve a saved report on localhost")
     viewer.add_argument("--out", type=Path, default=Path(".prism"), help="directory containing result files")
     viewer.add_argument("--dist", type=Path, default=Path("web/dist"), help="built web app directory")

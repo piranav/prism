@@ -198,6 +198,9 @@ def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, ca
     assert len(questions) == 1
     baseline = json.loads((full / "runs.json").read_text())
     assert len(baseline["runs"]) == 104
+    faults = baseline["conditions"][1:]
+    assert all(fault["component"] in fault["fix"] and not fault["cause"].endswith(".") for fault in faults)
+    assert len({fault["fix"] for fault in faults}) == len(faults)
     assert any(row["evidence"].get("has_expected_facts", "").startswith("TypeError:") for row in baseline["runs"])
     assert any("def research_found_a_fact" in item.get("code", "") for item in baseline["signals"])
 
@@ -229,6 +232,26 @@ def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, ca
     assert calls == 104
     for output in ("runs.json", "advice.json", "report.json"):
         assert (full / output).read_bytes() == (resumed / output).read_bytes()
+
+
+def test_completed_run_can_be_replaced_and_interrupted_run_can_be_restarted(tmp_path, monkeypatch, capsys):
+    command = ["run", str(SWARM), "--yes", "--out", str(tmp_path)]
+    assert main(command) == 0
+    completed = tmp_path / "runs.json"
+    assert len(json.loads(completed.read_text())["runs"]) == 104
+    assert main([*command, "--repeats", "1"]) == 0
+    assert len(json.loads(completed.read_text())["runs"]) == 52
+
+    async def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runner, "capture", interrupt)
+        assert main(command) == 130
+        assert main(command) == 1
+        assert "interrupted. Use --resume to continue or --restart to start over" in capsys.readouterr().err
+    assert main([*command, "--restart"]) == 0
+    assert len(json.loads(completed.read_text())["runs"]) == 104
 
 
 def test_steps_in_threads_explain_the_missing_context():
