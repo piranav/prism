@@ -7,11 +7,11 @@ cheapest tests that can.
 ## Who owns what
 | Folder | Owner | Brief |
 |---|---|---|
-| `src/prism/` (except `sdk/`), `results/`, `CONTRACT.md` | Claude | done; changes need Piranav's OK |
-| `src/prism/sdk/`, `agents/` | Codex | `tasks/codex-2.md` |
-| `web/` | Antigravity | `tasks/antigravity-2.md` |
+| `src/prism/` (except `sdk/`), `results/`, `design/`, `CONTRACT.md` | Claude | done; changes need Piranav's OK |
+| `src/prism/sdk/`, `agents/` | Codex | `tasks/codex-3.md` |
+| `web/` | Antigravity | `tasks/antigravity-3.md` |
 
-`tasks/codex.md` and `tasks/antigravity.md` are finished.
+Earlier briefs in `tasks/` are finished. The look is decided: see `design/`.
 
 Work only in the folder you own. If you need something elsewhere, write the
 request in `tasks/requests.md` and carry on. Use your own git branch.

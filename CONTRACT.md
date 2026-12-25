@@ -37,6 +37,7 @@ An agent run writes **runs.json** -> `src/prism/` turns it into **advice.json** 
 - Optional run fields: `input` (what the user asked) and `output` (what the user got), as plain text.
 - Optional condition fields: `cause` ("The search found nothing") and `fix` ("Fix the search").
   Without them, screens fall back to `label`.
+- Optional signal field: `code`, the check's source, ready to paste into a test file.
 - `evidence` and `trace` are optional for the engine, but `agents/` must write them.
 - `cost` is above 0 and uses one unit throughout (tokens, cents or seconds).
 
@@ -64,6 +65,13 @@ See `results/advice.json` for a real one.
   - `fix`: the check to add, with `if_fails` and `if_passes` naming the failure each result
     points to. **This only holds between `a` and `b`**, not for every possible failure.
     `null` means no check in the file separates them. Say so plainly.
+- `issues[]`: **what to show people.** Mix-ups grouped by the two places a developer would look.
+  Ten planner failures and ten writer failures are one issue, not a hundred.
+  - `kind`: `mixed_up` or `unnoticed` (the tests missed it; `a` is healthy).
+  - `a`, `b`: a `component` and its `conditions`. `mixups`: indexes into `mixups[]`, clearest first.
+  - `checks`: the checks that solve it. `unsolved`: how many of its mix-ups no check solves.
+- `same_step[]`: mix-ups inside one step. The developer already knows where to look, so these are
+  not issues. Show them only in the detail.
 - `add[]`: the checks to add and which mix-ups each one solves.
 - `no_help[]`: tests they have that separated nothing we tried.
 - `told_apart`, `noticed`: `now`, `after` and `of`.
