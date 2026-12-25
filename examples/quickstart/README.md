@@ -1,3 +1,6 @@
+> **Safety warning:** Prism will run your agent up to **N** times and break it on purpose. Any real emails, payments or database changes will happen each time. Use test accounts.
+> **N** is the upper bound printed before the run.
+
 # Run Prism on a Python agent
 
 From the repository root, install Prism in a clean virtual environment and run
@@ -27,6 +30,18 @@ Any exception in a healthy test stops the experiment. Under a fault, an
 exception counts as a failed test, and the recorded evidence shows its type
 and message.
 
+For a step with real side effects, supply a safe test value.
+
+```python
+@prism.step("send email", live=False, substitute={"sent": True, "id": "test-email"})
+def send_email(address, message):
+    return mail_client.send(address, message)
+```
+
+The decorator records the call during Prism runs and always returns the
+provided value, including when called outside a run. An explicit
+`substitute=None` is valid. Prism skips faults on substitute-only steps.
+
 Use `source="simulated"` when registering an agent with fake model outputs.
 Omit `--yes` to review the maximum run count and confirm it before the agent
 starts. Agent runs may cost money. `--max-runs` caps the combined total,
@@ -43,6 +58,10 @@ A stale reply uses a checkpointable Python value from an earlier healthy
 execution of a different case in the same phase. Conditions use the same case schedule even when a fault cannot
 apply to every case. The runner prints how many healthy cases each partial
 fault fits.
+
+`runs.json` includes `system.contains` with the direct outer and inner steps
+observed during healthy runs. Prism skips faults on the registered agent and
+on steps that wrap exactly one call to the same inner step every time.
 
 You can register a custom fault with cause and fix text.
 

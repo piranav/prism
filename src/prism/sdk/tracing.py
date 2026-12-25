@@ -1,6 +1,7 @@
 """Record the inputs and outputs of decorated steps in the active run."""
 
 import inspect
+from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -17,6 +18,8 @@ class Step:
     output: object = None
     error: str | None = None
     has_input: bool = False
+    parent: int | None = None
+    live: bool = True
 
 
 @dataclass(frozen=True)
@@ -43,10 +46,13 @@ class Recording:
     declared: set[str] = field(default_factory=set)
     untraced: set[str] = field(default_factory=set)
     links: list[tuple[str, str]] = field(default_factory=list)
+    open_steps: set[int] = field(default_factory=set)
     lock: Lock = field(default_factory=Lock, repr=False)
 
 
 active = ContextVar("prism_active_run", default=None)
+_current_step = ContextVar("prism_current_step", default=None)
+_missing_substitute = object()
 _running = {}
 _running_lock = Lock()
 
@@ -101,12 +107,12 @@ def _replace_input(bound, signature):
             bound.arguments[name] = None
 
 
-def _prepare(recording, name, signature, args, kwargs):
+def _prepare(recording, name, signature, args, kwargs, live):
     bound = signature.bind(*args, **kwargs)
     bound.apply_defaults()
     fault = recording.fault
     with recording.lock:
-        applies = fault is not None and fault.step == name and not recording.applied
+        applies = live and fault is not None and fault.step == name and not recording.applied
         if applies:
             recording.applied = True
     if applies:
@@ -120,9 +126,26 @@ def _prepare(recording, name, signature, args, kwargs):
         ) else value is not None
         for key, value in inputs.items()
     )
-    entry = Step(name, snapshot(inputs), has_input=has_input)
-    recording.trace.append(entry)
+    entry = Step(name, snapshot(inputs), has_input=has_input, live=live)
     return entry, fault if applies else None, args, kwargs
+
+
+@contextmanager
+def _record_step(recording, entry):
+    current = _current_step.get()
+    with recording.lock:
+        if current is not None and current[0] is recording and current[1] in recording.open_steps:
+            entry.parent = current[1]
+        index = len(recording.trace)
+        recording.trace.append(entry)
+        recording.open_steps.add(index)
+    token = _current_step.set((recording, index))
+    try:
+        yield
+    finally:
+        _current_step.reset(token)
+        with recording.lock:
+            recording.open_steps.remove(index)
 
 
 def _call(function, fault, recording, args, kwargs):
@@ -137,10 +160,16 @@ def _call(function, fault, recording, args, kwargs):
     return fault.function(function, *args, **kwargs)
 
 
-def step(name):
+def step(name, *, live=True, substitute=_missing_substitute):
     """Mark a synchronous or asynchronous Python function for tracing."""
     if not isinstance(name, str) or not name.strip():
         raise ValueError("Give the step a name.")
+    if type(live) is not bool:
+        raise ValueError("Use True or False for a step's live setting.")
+    if not live and substitute is _missing_substitute:
+        raise ValueError("Provide a substitute value for a step with live=False.")
+    if live and substitute is not _missing_substitute:
+        raise ValueError("Use live=False with a substitute value.")
 
     def decorate(function):
         signature = inspect.signature(function)
@@ -152,17 +181,18 @@ def step(name):
                 recording = active.get()
                 if recording is None or recording.closed:
                     note_untraced(name)
-                    return await function(*args, **kwargs)
-                entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
-                try:
-                    output = _call(function, fault, recording, args, kwargs)
-                    if inspect.isawaitable(output):
-                        output = await output
-                except Exception as error:
-                    entry.error = error_text(error)
-                    raise
-                entry.output = snapshot(output)
-                return output
+                    return await function(*args, **kwargs) if live else substitute
+                entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs, live)
+                with _record_step(recording, entry):
+                    try:
+                        output = _call(function, fault, recording, args, kwargs) if live else substitute
+                        if live and inspect.isawaitable(output):
+                            output = await output
+                    except Exception as error:
+                        entry.error = error_text(error)
+                        raise
+                    entry.output = snapshot(output)
+                    return output
 
             async_step.__prism_step__ = name
             return async_step
@@ -172,19 +202,20 @@ def step(name):
             recording = active.get()
             if recording is None or recording.closed:
                 note_untraced(name)
-                return function(*args, **kwargs)
-            entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
-            try:
-                output = _call(function, fault, recording, args, kwargs)
-                if fault is not None and fault.kind == "custom" and inspect.isawaitable(output):
-                    if inspect.iscoroutine(output):
-                        output.close()
-                    raise TypeError("Use a synchronous custom fault for a synchronous step.")
-            except Exception as error:
-                entry.error = error_text(error)
-                raise
-            entry.output = snapshot(output)
-            return output
+                return function(*args, **kwargs) if live else substitute
+            entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs, live)
+            with _record_step(recording, entry):
+                try:
+                    output = _call(function, fault, recording, args, kwargs) if live else substitute
+                    if fault is not None and fault.kind == "custom" and inspect.isawaitable(output):
+                        if inspect.iscoroutine(output):
+                            output.close()
+                        raise TypeError("Use a synchronous custom fault for a synchronous step.")
+                except Exception as error:
+                    entry.error = error_text(error)
+                    raise
+                entry.output = snapshot(output)
+                return output
 
         sync_step.__prism_step__ = name
         return sync_step

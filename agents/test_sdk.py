@@ -29,6 +29,7 @@ def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
             await both_started.wait()
             return topic.upper()
 
+        @sdk.step("answer")
         async def answer(topic):
             return await lookup(topic)
 
@@ -36,13 +37,55 @@ def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
             capture(answer, Case("hours", {"answer": "HOURS"})),
             capture(answer, Case("rooms", {"answer": "ROOMS"})),
         )
-        assert [entry.output for entry in left.trace] == ["HOURS"]
-        assert [entry.output for entry in right.trace] == ["ROOMS"]
+        assert [(entry.output, entry.parent) for entry in left.trace] == [("HOURS", None), ("HOURS", 0)]
+        assert [(entry.output, entry.parent) for entry in right.trace] == [("ROOMS", None), ("ROOMS", 0)]
         assert left.step("lookup").input == {"topic": "hours"}
         assert right.step("lookup").input == {"topic": "rooms"}
         assert await lookup("outside") == "OUTSIDE"
 
     asyncio.run(scenario())
+
+
+def test_unsafe_steps_record_the_input_and_never_call_the_real_function():
+    @sdk.step("send email", live=False, substitute={"receipt": "test"})
+    def send_email(address):
+        pytest.fail("The unsafe email function ran.")
+
+    @sdk.step("charge card", live=False, substitute=None)
+    async def charge_card(address):
+        pytest.fail("The unsafe payment function ran.")
+
+    async def answer(address):
+        await charge_card(address)
+        return send_email(address)
+
+    injected = Fault("test:error", "send email", "No receipt", "Look at the receipt", "error")
+    run = asyncio.run(capture(answer, Case("test@example.invalid", {}), fault=injected))
+    assert run.output == {"receipt": "test"}
+    assert [(entry.name, entry.input, entry.output, entry.live) for entry in run.trace] == [
+        ("charge card", {"address": "test@example.invalid"}, None, False),
+        ("send email", {"address": "test@example.invalid"}, {"receipt": "test"}, False),
+    ]
+    assert send_email("test@example.invalid") == {"receipt": "test"}
+    assert asyncio.run(charge_card("test@example.invalid")) is None
+    with pytest.raises(ValueError, match="Provide a substitute value"):
+        sdk.step("another unsafe call", live=False)
+
+
+def test_wrapper_filter_uses_each_call_and_skips_whole_agent_and_substitutes():
+    nesting = [
+        [["agent", None, True], ["wrapper", 0, True], ["leaf", 1, True], ["unsafe", 0, False]],
+        [["agent", None, True], ["wrapper", 0, True], ["leaf", 1, True], ["unsafe", 0, False],
+         ["maybe_wrapper", None, True], ["leaf", 4, True]],
+        [["agent", None, True], ["maybe_wrapper", 0, True]],
+    ]
+    contains, excluded = runner.fault_boundaries(nesting, "agent")
+    assert set(contains) == {
+        ("agent", "wrapper"), ("wrapper", "leaf"), ("agent", "unsafe"),
+        ("maybe_wrapper", "leaf"), ("agent", "maybe_wrapper"),
+    }
+    assert set(excluded) == {"agent", "wrapper", "unsafe"}
+    assert excluded["wrapper"] == "it only wrapped 'leaf' in all 2 healthy calls"
 
 
 def test_fault_metadata_does_not_reach_the_agent_or_tests(tmp_path):
@@ -139,6 +182,10 @@ def test_max_runs_refuses_the_declared_ceiling_before_any_agent_runs(tmp_path, c
     assert "The plan needs 40 agent runs. --max-runs allows 7." in capsys.readouterr().err
     assert main(["run", str(SWARM), "--yes", "--out", str(out), "--max-runs", "100"]) == 1
     captured = capsys.readouterr()
+    assert (
+        "Prism will run your agent up to 104 times and break it on purpose. "
+        "Any real emails, payments or database changes will happen each time. Use test accounts."
+    ) in captured.out
     assert "At most 104 agent runs total" in captured.out
     assert "The plan needs 104 agent runs. --max-runs allows 100." in captured.err
     assert not out.exists()

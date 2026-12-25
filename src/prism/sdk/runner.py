@@ -2,7 +2,9 @@
 
 import inspect
 import json
+from collections import defaultdict
 from dataclasses import dataclass, replace
+from functools import partial
 
 from .api import Case, Fault
 from .journal import decode, encode
@@ -115,11 +117,11 @@ def stale_values(jobs, baselines, step):
     return values
 
 
-def plan_faults(components, experiment, jobs, baselines):
+def plan_faults(components, experiment, jobs, baselines, excluded):
     faults = [
         Fault(f"builtin:{name}:{kind}", name, f"{name} {description}", fix.format(step=name), kind)
-        for name in components for kind, description, fix in BUILT_INS
-    ] + experiment.faults
+        for name in components if name not in excluded for kind, description, fix in BUILT_INS
+    ] + [fault for fault in experiment.faults if fault.step not in excluded]
     planned, skipped = [], []
     for fault in faults:
         stale = stale_values(jobs, baselines, fault.step) if fault.kind == "stale" else {}
@@ -165,6 +167,45 @@ def baseline_from(run):
     return steps
 
 
+def whole_agent_step(experiment):
+    function = experiment.agent
+    while isinstance(function, partial):
+        function = function.func
+    return getattr(function, "__prism_step__", None)
+
+
+def fault_boundaries(nesting, whole_step):
+    """Keep only direct containment and classify wrappers from every healthy call."""
+    contains = {}
+    children_by_step = defaultdict(list)
+    substituted = set()
+    for calls in nesting:
+        children = defaultdict(list)
+        for name, parent, live in calls:
+            if parent is not None:
+                outer = calls[parent][0]
+                contains[outer, name] = None
+                children[parent].append(name)
+            if not live:
+                substituted.add(name)
+        for index, (name, _, _) in enumerate(calls):
+            children_by_step[name].append(children[index])
+
+    excluded = {}
+    for name, child_calls in children_by_step.items():
+        if name == whole_step:
+            excluded[name] = f"it is the registered agent ({len(child_calls)} healthy calls)"
+        elif name in substituted:
+            excluded[name] = f"it used an unsafe-step substitute ({len(child_calls)} healthy calls)"
+        elif len(child_calls[0]) == 1 and child_calls[0][0] != name and all(
+            children == child_calls[0] for children in child_calls
+        ):
+            excluded[name] = f"it only wrapped {child_calls[0][0]!r} in all {len(child_calls)} healthy calls"
+    if whole_step is not None and whole_step not in excluded:
+        excluded[whole_step] = "it is the registered agent (0 recorded healthy calls)"
+    return list(contains), excluded
+
+
 def healthy_count(experiment, repeats):
     return len(PHASES) * repeats * len(experiment.cases)
 
@@ -172,9 +213,10 @@ def healthy_count(experiment, repeats):
 def planned_ceiling(experiment, repeats):
     if not experiment.steps:
         return None
-    return healthy_count(experiment, repeats) * (
-        1 + len(BUILT_INS) * len(experiment.steps) + len(experiment.faults)
-    )
+    whole_step = whole_agent_step(experiment)
+    steps = sum(name != whole_step for name in experiment.steps)
+    faults = sum(fault.step != whole_step for fault in experiment.faults)
+    return healthy_count(experiment, repeats) * (1 + len(BUILT_INS) * steps + faults)
 
 
 async def run_experiment(experiment, repeats, limit, journal, *, announce=print):
@@ -185,7 +227,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         for repeat_index in range(repeats)
         for case_index, case in enumerate(experiment.cases)
     ]
-    rows, baselines, links = [], [], []
+    rows, baselines, links, nesting = [], [], [], []
     saved = tuple(journal.finished)
 
     def saved_row(job, condition):
@@ -205,6 +247,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         if previous is not None:
             baselines.append(previous["baseline"])
             links.extend(tuple(link) for link in previous.get("links", ()))
+            nesting.append(previous["nesting"])
             continue
         journal.start(limit)
         run = await capture(experiment.agent, job.case, declared=experiment.steps, announce=announce)
@@ -213,19 +256,26 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
                 raise RunStopped(
                     f"Healthy run {number} crashed.\nInput: {render(run.input)}\nOutput: {render(run.output)}"
                 )
+            baseline = baseline_from(run)
+            calls = [[entry.name, entry.parent, entry.live] for entry in run.trace]
             fired, evidence = await score(run, experiment.signals, healthy_number=number)
         except RunStopped as error:
             journal.finish({"row": row(job, "healthy", run, {}, {}), "stop": str(error)})
             raise
-        baseline = baseline_from(run)
         entry = row(job, "healthy", run, fired, evidence)
-        journal.finish({"row": entry, "baseline": baseline, "links": run.links})
+        journal.finish({"row": entry, "baseline": baseline, "links": run.links, "nesting": calls})
         baselines.append(baseline)
         links.extend(run.links)
+        nesting.append(calls)
         rows.append(entry)
 
     components = list(dict.fromkeys(step for baseline in baselines for step in baseline))
-    planned, skipped = plan_faults(dict.fromkeys([*experiment.steps, *components]), experiment, jobs, baselines)
+    contains, excluded = fault_boundaries(nesting, whole_agent_step(experiment))
+    for name, reason in excluded.items():
+        announce(f"Skipped faults for {name!r} because {reason}.")
+    planned, skipped = plan_faults(
+        dict.fromkeys([*experiment.steps, *components]), experiment, jobs, baselines, excluded,
+    )
     for message in skipped:
         announce(message)
     if not planned:
@@ -258,7 +308,8 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         "version": 1,
         "source": experiment.source,
         "system": {"name": getattr(experiment.agent, "__name__", type(experiment.agent).__name__),
-                   "components": components, "links": [list(link) for link in dict.fromkeys(links)]},
+                   "components": components, "links": [list(link) for link in dict.fromkeys(links)],
+                   "contains": [list(pair) for pair in contains]},
         "conditions": [HEALTHY, *(fault.metadata() for fault, _, _ in planned)],
         "signals": [signal.metadata() for signal in experiment.signals],
         "runs": rows,

@@ -1,3 +1,6 @@
+> **Safety warning:** Prism will run your agent up to **N** times and break it on purpose. Any real emails, payments or database changes will happen each time. Use test accounts.
+> **N** is the upper bound printed before the run.
+
 # Prism (working title)
 
 **Your AI tests can say something broke. Can they say what?**

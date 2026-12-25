@@ -35,6 +35,9 @@ def confirm_plan(healthy, ceiling, limit, yes, *, attempts=0, completed=0):
     else:
         needed = attempts + max(0, ceiling - completed)
         total = f"At most {needed} agent runs total."
+    upcoming = max(0, (limit if ceiling is None else needed) - attempts)
+    print(f"Prism will run your agent up to {upcoming} times and break it on purpose. "
+          "Any real emails, payments or database changes will happen each time. Use test accounts.", flush=True)
     print(f"{total} {healthy} healthy runs planned, {completed} runs already finished, limit {limit}. "
           "Agent runs may cost money.", flush=True)
     if needed > limit:
