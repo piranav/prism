@@ -7,7 +7,7 @@ import json
 
 import numpy as np
 
-from .report import _counts, check
+from .report import _counts, check, tested
 from .separability import condition_pairs, select, separation_table
 
 
@@ -97,6 +97,7 @@ def _issues(mixups, conditions, contains=()):
 
 def advise(data, have, min_gap=0.8, missed_weight=3.0):
     check(data)
+    data, dropped = tested(data)
     ids = [s["id"] for s in data["signals"]]
     unknown = sorted(set(have) - set(ids))
     if unknown or not have:
@@ -154,6 +155,7 @@ def advise(data, have, min_gap=0.8, missed_weight=3.0):
         "conditions": data["conditions"], "signals": data["signals"],
         "settings": {"min_gap": min_gap, "missed_weight": missed_weight},
         "have": have,
+        "not_tested": dropped,
         "add": [{"check": ids[s],
                  "solves": [[conditions[pairs[p][0]], conditions[pairs[p][1]]]
                             for p in np.flatnonzero(table[s] & ~now)]} for s in added],

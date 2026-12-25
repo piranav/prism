@@ -35,6 +35,8 @@ An agent run writes **runs.json** -> `src/prism/` turns it into **advice.json** 
 - `phase`: `select` runs choose the tests. `fresh` runs only check that choice.
 - Optional `system.contains`: `[[outer, inner], ...]`, which step runs directly inside which.
 - `source`: `simulated` if any model output is faked, `recorded` if a real model ran.
+- Optional run field `applied`: `false` if the break never happened in that run, for example because
+  the question didn't use the broken step. The engine ignores those runs.
 - Optional run fields: `input` (what the user asked) and `output` (what the user got), as plain text.
 - Optional condition fields: `cause` ("The search found nothing") and `fix` ("Fix the search").
   Without them, screens fall back to `label`.
@@ -76,5 +78,7 @@ See `results/advice.json` for a real one.
 - `add[]`: the checks to add and which mix-ups each one solves.
 - `no_help[]`: tests they have that separated nothing we tried.
 - `told_apart`, `noticed`: `now`, `after` and `of`.
+- `not_tested[]`: ids of breaks that never happened often enough to judge. They are left out of every
+  count and every list above. `report.json` has it too.
 
 Only benefits confirmed on fresh runs are ever suggested.

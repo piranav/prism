@@ -4,6 +4,7 @@ import pytest
 from test_report import data
 
 from prism.advice import advise
+from prism.report import ContractError, build
 
 BASE = {"healthy": {"x": 0, "y": 0, "z": 0}, "f": {"x": 5, "y": 0, "z": 0}, "g": {"x": 5, "y": 5, "z": 0}}
 
@@ -92,3 +93,33 @@ def test_two_steps_side_by_side_inside_one_step_stay_apart():
     raw["system"]["contains"] = [["team", "search"], ["team", "write"]]
     a = advise(raw, ["x"])
     assert len(a["issues"]) == 1 and a["same_step"] == []
+
+
+def test_runs_where_the_break_never_happened_do_not_count():
+    # f only applies to 5 of 10 questions, and the test catches it every time.
+    d = {"healthy": {"x": 0}, "f": {"x": 5}, "g": {"x": 10}}
+    raw = data(d, d, repeats=10)
+    assert advise(raw, ["x"])["noticed"] == {"now": 1, "after": 1, "of": 2}
+    for r in raw["runs"]:
+        if r["condition"] == "f" and r["repeat"] >= 5:
+            r["applied"] = False
+    a = advise(raw, ["x"])
+    assert a["noticed"] == {"now": 2, "after": 2, "of": 2} and a["not_tested"] == []
+
+
+def test_a_break_that_never_happened_is_left_out():
+    d = {"healthy": {"x": 0}, "f": {"x": 0}, "g": {"x": 5}}
+    raw = data(d, d)
+    for r in raw["runs"]:
+        if r["condition"] == "f" and r["phase"] == "fresh":
+            r["applied"] = False
+    a = advise(raw, ["x"])
+    assert a["not_tested"] == ["f"] and a["noticed"]["of"] == 1 and a["mixups"] == []
+    assert build(raw)["not_tested"] == ["f"]
+
+
+def test_healthy_runs_cannot_be_marked_as_not_applied():
+    raw = data(BASE, BASE)
+    raw["runs"][0]["applied"] = False
+    with pytest.raises(ContractError, match="healthy"):
+        advise(raw, ["x"])

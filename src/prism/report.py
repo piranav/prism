@@ -53,6 +53,8 @@ def check(data):
         need(r["phase"] in PHASES, f"run {i}: phase must be select or fresh")
         need(set(r["fired"]) == s_ids, f"run {i}: fired must list every signal exactly once")
         need(all(type(v) is bool for v in r["fired"].values()), f"run {i}: fired values must be true/false")
+        need(type(r.get("applied", True)) is bool, f"run {i}: applied must be true/false")
+        need(r["condition"] != "healthy" or r.get("applied", True), f"run {i}: a healthy run has no break to apply")
         key = (r["condition"], r["phase"], r["repeat"])
         need(key not in seen, f"run {i}: duplicate {key}")
         seen.add(key)
@@ -62,6 +64,25 @@ def check(data):
         for c in c_ids:
             need(any(r["phase"] == phase and r["condition"] == c for r in data["runs"]),
                  f"no {phase} runs for condition {c}")
+
+
+def tested(data):
+    """Keep only runs where the break really happened.
+
+    A run whose question never used the broken step says nothing about the
+    tests, so counting it would make them look blind. A break left without
+    runs in every phase is dropped. Returns the data and the dropped ids.
+    """
+    runs = [r for r in data["runs"] if r.get("applied", True)]
+    if len(runs) == len(data["runs"]):
+        return data, []
+    phases = {r["phase"] for r in data["runs"]}
+    seen = {(r["condition"], r["phase"]) for r in runs}
+    dropped = [c["id"] for c in data["conditions"] if any((c["id"], p) not in seen for p in phases)]
+    kept = [c for c in data["conditions"] if c["id"] not in dropped]
+    if len(kept) < 2:
+        raise ContractError("no break happened in both the select and fresh runs")
+    return {**data, "conditions": kept, "runs": [r for r in runs if r["condition"] not in dropped]}, dropped
 
 
 def _counts(data, phase):
@@ -85,6 +106,7 @@ def _join(items):
 
 def build(data, budget=None, min_gap=0.8, missed_weight=3.0):
     check(data)
+    data, dropped = tested(data)
     conditions, signals = data["conditions"], data["signals"]
     pairs = condition_pairs(len(conditions))
     fired, total = _counts(data, "select")
@@ -190,6 +212,7 @@ def build(data, budget=None, min_gap=0.8, missed_weight=3.0):
     checked = "confirmed on fresh runs" if has_fresh else "NOT yet checked on fresh runs"
     return {
         "version": 1, "source": data["source"], "system": data["system"],
+        "not_tested": dropped,
         "conditions": conditions, "signals": signals,
         "settings": {"min_gap": min_gap, "missed_weight": missed_weight, "budget": budget},
         "summary": {
