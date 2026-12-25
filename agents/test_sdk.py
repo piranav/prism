@@ -185,7 +185,13 @@ def test_unsafe_step_stays_substituted_after_agent_run_finishes(tmp_path, monkey
             sdk.case("hours")
             sdk.test(checks)
 
-        monkeypatch.setattr(cli.runpy, "run_path", register_checks)
+        def load_experiment(path):
+            with registration() as experiment:
+                register_checks(path)
+            return experiment
+
+        monkeypatch.setattr(cli, "load_experiment", load_experiment)
+        monkeypatch.setattr(cli, "SupervisedRuns", lambda *args: runner.evaluate_job)
         assert main(["run", str(source), "--yes", "--repeats", "1", "--out", str(tmp_path / "out")]) == 0
         assert executor.submit(send_email, "hours").result(timeout=5) == "test receipt"
         assert asyncio.run(charge_card("hours")) == "test charge"
@@ -198,13 +204,12 @@ def test_late_threads_remain_substituted_until_the_process_exits(tmp_path, entry
         '''
 from contextvars import copy_context
 from pathlib import Path
-from threading import Event, Thread
-from time import sleep
+from threading import Thread
+from time import monotonic, sleep
 
 import prism
 
-experiment_returned = Event()
-threads = []
+experiment_returned = Path("experiment-returned")
 
 @prism.step("send email", live=False, substitute="test receipt")
 def send_email():
@@ -212,7 +217,10 @@ def send_email():
     return "live receipt"
 
 def late_call(call, name):
-    assert experiment_returned.wait(10)
+    deadline = monotonic() + 15
+    while not experiment_returned.exists():
+        assert monotonic() < deadline
+        sleep(0.02)
     sleep(2)
     Path(name).write_text(call())
 
@@ -221,14 +229,13 @@ def lookup(question):
     return question
 
 def answer(question):
-    if not threads:
-        copied = copy_context()
-        threads.extend((
-            Thread(target=late_call, args=(send_email, "plain-thread")),
-            Thread(target=late_call, args=(lambda: copied.run(send_email), "copied-context")),
-        ))
-        for thread in threads:
-            thread.start()
+    try:
+        Path("thread-started").touch(exist_ok=False)
+    except FileExistsError:
+        return lookup(question)
+    copied = copy_context()
+    Thread(target=late_call, args=(send_email, "plain-thread")).start()
+    Thread(target=late_call, args=(lambda: copied.run(send_email), "copied-context")).start()
     return lookup(question)
 
 def register(*, source="simulated"):
@@ -244,6 +251,7 @@ def check_answer(run):
     (tmp_path / "checks.py").write_text("from late_fixture import register\nregister()\n", encoding="utf-8")
     program = '''
 from pathlib import Path
+from time import monotonic, sleep
 import sys
 
 sys.path[:0] = sys.argv[1:4]
@@ -260,7 +268,10 @@ try:
         healthy.register = register
         code = healthy.main(source="simulated")
 finally:
-    experiment_returned.set()
+    experiment_returned.touch()
+deadline = monotonic() + 5
+while not all(Path(name).is_file() for name in ("plain-thread", "copied-context")) and monotonic() < deadline:
+    sleep(0.02)
 raise SystemExit(code)
 '''
     environment = {key: value for key, value in os.environ.items()
@@ -414,7 +425,7 @@ def test_max_runs_refuses_the_declared_ceiling_before_any_agent_runs(tmp_path, c
     out = tmp_path / "out"
     command = ["run", str(QUICKSTART), "--yes", "--out", str(out), "--max-runs"]
     assert main([*command, "7"]) == 1
-    assert "The plan needs 40 agent runs. --max-runs allows 7." in capsys.readouterr().err
+    assert "The plan needs 72 agent runs. --max-runs allows 7." in capsys.readouterr().err
     assert main(["run", str(SWARM), "--yes", "--out", str(out), "--max-runs", "100"]) == 1
     captured = capsys.readouterr()
     assert (
@@ -424,8 +435,12 @@ def test_max_runs_refuses_the_declared_ceiling_before_any_agent_runs(tmp_path, c
     assert "At most 104 agent runs total" in captured.out
     assert "The plan needs 104 agent runs. --max-runs allows 100." in captured.err
     assert not out.exists()
-    assert main([*command, "40"]) == 0
-    assert len(json.loads((out / "runs.json").read_text())["runs"]) == 40
+    assert main([*command, "72"]) == 0
+    data = json.loads((out / "runs.json").read_text())
+    assert len(data["runs"]) == 72
+    assert set(data["system"]["components"]) == {"lookup", "format answer"}
+    advice = json.loads((out / "advice.json").read_text())
+    assert advice["issues"]
 
 
 def test_rejected_confirmation_stops_before_running_agent(tmp_path, monkeypatch, capsys):
@@ -486,7 +501,7 @@ def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, ca
     assert any(row["evidence"].get("has_expected_facts", "").startswith("TypeError:") for row in baseline["runs"])
     assert any("def research_found_a_fact" in item.get("code", "") for item in baseline["signals"])
 
-    original = runner.capture
+    original = cli.SupervisedRuns.__call__
     calls = 0
 
     async def stop_halfway(*args, **kwargs):
@@ -496,7 +511,7 @@ def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, ca
         calls += 1
         return await original(*args, **kwargs)
 
-    monkeypatch.setattr(runner, "capture", stop_halfway)
+    monkeypatch.setattr(cli.SupervisedRuns, "__call__", stop_halfway)
     assert main([*command, str(resumed), "--yes"]) == 130
     checkpoint = (resumed / "checkpoint.jsonl").read_text()
     assert sum("row" in json.loads(line) for line in checkpoint.splitlines()) == 52
@@ -506,7 +521,7 @@ def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, ca
         calls += 1
         return await original(*args, **kwargs)
 
-    monkeypatch.setattr(runner, "capture", count_resume)
+    monkeypatch.setattr(cli.SupervisedRuns, "__call__", count_resume)
     assert main(["run", str(SWARM), "--max-runs", "120", "--out", str(resumed), "--yes", "--resume"]) == 1
     assert "checkpoint settings changed" in capsys.readouterr().err
     assert calls == 52
@@ -528,7 +543,7 @@ def test_completed_run_can_be_replaced_and_interrupted_run_can_be_restarted(tmp_
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr(runner, "capture", interrupt)
+        patch.setattr(cli.SupervisedRuns, "__call__", interrupt)
         assert main(command) == 130
         assert main(command) == 1
         assert "interrupted. Use --resume to continue or --restart to start over" in capsys.readouterr().err
@@ -587,3 +602,97 @@ def test_async_custom_fault_and_sync_execution_outside_experiment():
     run = asyncio.run(capture(sync_lookup, Case("hours", {}), lost))
     assert run.output is None
     assert run.step("sync lookup").input == {"topic": None}
+
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    ("try_more_steps", "Reached --max-steps (3)"),
+    ("block_agent", "Reached --timeout (0.25 seconds)"),
+])
+def test_hard_run_limit_stops_the_worker_and_counts_a_crash(tmp_path, fault, reason):
+    source = tmp_path / "checks.py"
+    source.write_text(f'''
+from pathlib import Path
+from time import sleep
+
+import prism
+
+@prism.step("read")
+def read(topic):
+    return topic
+
+@prism.step("extra")
+def extra():
+    with Path("extra-calls").open("a") as calls:
+        calls.write("call\\n")
+    raise RuntimeError("A step exception the agent handles")
+
+def answer(topic):
+    result = read(topic)
+    if result == "try_more_steps":
+        for _ in range(10):
+            try:
+                extra()
+            except BaseException:
+                pass
+        Path("continued-after-limit").touch()
+    if result == "block_agent":
+        sleep(5)
+        Path("continued-after-limit").touch()
+    return result
+
+prism.agent(answer, source="simulated")
+prism.case("hours")
+
+@prism.test
+def answered(run):
+    assert run.output == run.input
+
+@prism.fault(step="read", cause="Simulate a runaway agent", fix="Check what read returns")
+def {fault}(original, topic):
+    return {fault!r}
+''', encoding="utf-8")
+    out = tmp_path / "out"
+    result = subprocess.run([
+        sys.executable, "-I", "-c",
+        "import sys; sys.path.insert(0, sys.argv[1]); from prism.sdk.cli import main; raise SystemExit(main(sys.argv[2:]))",
+        str(QUICKSTART.parents[2] / "src"), "run", str(source), "--yes", "--repeats", "1",
+        "--max-steps", "3", "--timeout", "0.25", "--out", str(out),
+    ], cwd=tmp_path, text=True, capture_output=True, timeout=8)
+    assert result.returncode == 0, result.stdout + result.stderr
+    data = json.loads((out / "runs.json").read_text())
+    crashes = [row for row in data["runs"] if row["condition"] == f"custom:{fault}"]
+    assert len(crashes) == 2
+    assert all(reason in row["error"] and row["fired"]["answered"] for row in crashes)
+    assert all(row.get("applied", True) for row in crashes)
+    assert not (tmp_path / "continued-after-limit").exists()
+    if fault == "try_more_steps":
+        assert (tmp_path / "extra-calls").read_text().splitlines() == ["call"] * 4
+
+
+def test_unapplied_faults_are_marked_on_their_own_runs(tmp_path):
+    source = tmp_path / "checks.py"
+    source.write_text('''
+import prism
+
+@prism.step("lookup")
+def lookup(topic):
+    return topic
+
+def answer(topic):
+    return lookup(topic) if topic == "hours" else "4 rooms"
+
+prism.agent(answer, source="simulated")
+prism.case("hours", expected={"reply": "hours"})
+prism.case("rooms", expected={"reply": "4 rooms"})
+
+@prism.test
+def answered(run):
+    assert run.output == run.expected["reply"]
+''', encoding="utf-8")
+    out = tmp_path / "out"
+    assert main(["run", str(source), "--yes", "--repeats", "1", "--out", str(out)]) == 0
+    data = json.loads((out / "runs.json").read_text())
+    untouched = [row for row in data["runs"] if row.get("applied") is False]
+    assert len(untouched) == 6
+    assert all(row["input"] == "rooms" and row["condition"] != "healthy" for row in untouched)
+    assert all(not row["fired"]["answered"] for row in untouched)

@@ -9,6 +9,7 @@ from decimal import Decimal
 from fractions import Fraction
 from functools import wraps
 from threading import Event, Lock
+from typing import Callable
 
 from .api import Fault, declare_step
 
@@ -32,6 +33,7 @@ class Run:
     trace: tuple[Step, ...]
     error: str | None = None
     links: tuple[tuple[str, str], ...] = ()
+    fault_applied: bool = False
 
     def step(self, name):
         """Return the first call of a step, or an empty record if it was skipped."""
@@ -49,6 +51,17 @@ class Recording:
     links: list[tuple[str, str]] = field(default_factory=list)
     open_steps: set[int] = field(default_factory=set)
     lock: Lock = field(default_factory=Lock, repr=False)
+    step_started: Callable[[], None] | None = None
+    on_fault_applied: Callable[[], None] | None = None
+    fault_applied: bool = False
+
+    def mark_fault_applied(self):
+        with self.lock:
+            if self.fault_applied:
+                return
+            self.fault_applied = True
+            if self.on_fault_applied is not None:
+                self.on_fault_applied()
 
 
 active = ContextVar("prism_active_run", default=None)
@@ -80,6 +93,8 @@ def _untraced_call(name):
     """Flag lost trace context and return whether substitution is active."""
     with _running_lock:
         for recording in _running.values():
+            if recording.step_started is not None:
+                recording.step_started()
             if name in recording.declared:
                 recording.untraced.add(name)
         return _keep_substitutes.is_set() or bool(_running)
@@ -148,13 +163,12 @@ def _replace_input(bound, signature):
 
 
 def _prepare(recording, name, signature, args, kwargs, live):
+    if recording.step_started is not None:
+        recording.step_started()
     bound = signature.bind(*args, **kwargs)
     bound.apply_defaults()
     fault = recording.fault
     applies = live and fault is not None and fault.step == name
-    if applies and fault.kind == "input_lost":
-        _replace_input(bound, signature)
-        args, kwargs = bound.args, bound.kwargs
     inputs = {key: value for key, value in bound.arguments.items() if key not in ("self", "cls")}
     has_input = any(
         bool(value) if signature.parameters[key].kind in (
@@ -162,6 +176,12 @@ def _prepare(recording, name, signature, args, kwargs, live):
         ) else value is not None
         for key, value in inputs.items()
     )
+    if applies and fault.kind == "input_lost":
+        applies = has_input
+        if applies:
+            _replace_input(bound, signature)
+            args, kwargs = bound.args, bound.kwargs
+            inputs = {key: bound.arguments[key] for key in inputs}
     entry = Step(name, snapshot(inputs), has_input=has_input, live=live)
     return entry, fault if applies else None, args, kwargs
 
@@ -185,6 +205,8 @@ def _record_step(recording, entry):
 
 
 def _call(function, fault, recording, args, kwargs):
+    if fault is not None:
+        recording.mark_fault_applied()
     if fault is None or fault.kind == "input_lost":
         return function(*args, **kwargs)
     if fault.kind == "empty":

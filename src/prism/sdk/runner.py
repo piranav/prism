@@ -41,8 +41,10 @@ def render(value):
         return repr(value)
 
 
-async def capture(function, case, fault=None, stale_output=None, *, declared=(), announce=print):
-    recording = Recording(fault, stale_output, declared=set(declared))
+async def capture(function, case, fault=None, stale_output=None, *, declared=(), announce=print,
+                  step_started=None, on_fault_applied=None):
+    recording = Recording(fault, stale_output, declared=set(declared),
+                          step_started=step_started, on_fault_applied=on_fault_applied)
     token = active.set(recording)
     begin(recording)
     error = None
@@ -59,7 +61,8 @@ async def capture(function, case, fault=None, stale_output=None, *, declared=(),
         announce(f"Step {name!r} ran without Prism's recording context. Submit it to the thread with "
                  "contextvars.copy_context().run to record it.")
     trace = tuple(replace(entry) for entry in recording.trace)
-    return Run(case.input, snapshot(output), snapshot(case.expected), trace, error, tuple(recording.links))
+    return Run(case.input, snapshot(output), snapshot(case.expected), trace, error, tuple(recording.links),
+               recording.fault_applied)
 
 
 async def score(run, signals, *, healthy_number=None):
@@ -83,7 +86,7 @@ async def score(run, signals, *, healthy_number=None):
 
 
 def row(job, condition, run, fired, evidence):
-    return {
+    entry = {
         "condition": condition,
         "phase": job.phase,
         "repeat": job.repeat,
@@ -97,6 +100,44 @@ def row(job, condition, run, fired, evidence):
             for entry in run.trace
         ],
     }
+    if run.error is not None:
+        entry["error"] = run.error
+    if condition != "healthy" and not run.fault_applied:
+        entry["applied"] = False
+    return entry
+
+
+def crashed_job(job, condition, signals, error, *, healthy_number=None, applied=False):
+    run = Run(job.case.input, error, job.case.expected, (), error, fault_applied=applied)
+    fired = {signal.id: True for signal in signals}
+    record = {"row": row(job, condition, run, fired, dict.fromkeys(fired, error))}
+    if healthy_number is not None:
+        record["stop"] = healthy_crash(run, healthy_number)
+    return record
+
+
+def healthy_crash(run, number):
+    return f"Healthy run {number} crashed.\nInput: {render(run.input)}\nOutput: {render(run.output)}"
+
+
+async def evaluate_job(experiment, job, condition, fault=None, stale_output=None, *,
+                       healthy_number=None, announce=print, step_started=None,
+                       on_fault_applied=None, agent_finished=None):
+    run = await capture(experiment.agent, job.case, fault, stale_output, declared=experiment.steps,
+                        announce=announce, step_started=step_started, on_fault_applied=on_fault_applied)
+    if agent_finished is not None:
+        agent_finished()
+    try:
+        if healthy_number is not None and run.error is not None:
+            raise RunStopped(healthy_crash(run, healthy_number))
+        fired, evidence = await score(run, experiment.signals, healthy_number=healthy_number)
+    except RunStopped as error:
+        return {"row": row(job, condition, run, {}, {}), "stop": str(error)}
+    record = {"row": row(job, condition, run, fired, evidence)}
+    if healthy_number is not None:
+        record.update(baseline=baseline_from(run), links=run.links,
+                      nesting=[[entry.name, entry.parent, entry.live] for entry in run.trace])
+    return record
 
 
 def stale_values(jobs, baselines, step):
@@ -219,7 +260,7 @@ def planned_ceiling(experiment, repeats):
     return healthy_count(experiment, repeats) * (1 + len(BUILT_INS) * steps + faults)
 
 
-async def run_experiment(experiment, repeats, limit, journal, *, announce=print):
+async def run_experiment(experiment, repeats, limit, journal, *, execute=evaluate_job, announce=print):
     experiment.validate()
     jobs = [
         Job(phase, repeat_index * len(experiment.cases) + case_index, case)
@@ -250,24 +291,14 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
             nesting.append(previous["nesting"])
             continue
         journal.start(limit)
-        run = await capture(experiment.agent, job.case, declared=experiment.steps, announce=announce)
-        try:
-            if run.error is not None:
-                raise RunStopped(
-                    f"Healthy run {number} crashed.\nInput: {render(run.input)}\nOutput: {render(run.output)}"
-                )
-            baseline = baseline_from(run)
-            calls = [[entry.name, entry.parent, entry.live] for entry in run.trace]
-            fired, evidence = await score(run, experiment.signals, healthy_number=number)
-        except RunStopped as error:
-            journal.finish({"row": row(job, "healthy", run, {}, {}), "stop": str(error)})
-            raise
-        entry = row(job, "healthy", run, fired, evidence)
-        journal.finish({"row": entry, "baseline": baseline, "links": run.links, "nesting": calls})
-        baselines.append(baseline)
-        links.extend(run.links)
-        nesting.append(calls)
-        rows.append(entry)
+        record = await execute(experiment, job, "healthy", healthy_number=number, announce=announce)
+        journal.finish(record)
+        if record.get("stop"):
+            raise RunStopped(record["stop"])
+        baselines.append(record["baseline"])
+        links.extend(tuple(link) for link in record["links"])
+        nesting.append(record["nesting"])
+        rows.append(record["row"])
 
     components = list(dict.fromkeys(step for baseline in baselines for step in baseline))
     contains, excluded = fault_boundaries(nesting, whole_agent_step(experiment))
@@ -297,12 +328,10 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
             if saved_row(job, fault.id) is not None:
                 continue
             journal.start(limit)
-            run = await capture(experiment.agent, job.case, fault if index in eligible else None, stale.get(index),
-                                declared=experiment.steps, announce=announce)
-            fired, evidence = await score(run, experiment.signals)
-            entry = row(job, fault.id, run, fired, evidence)
-            journal.finish({"row": entry})
-            rows.append(entry)
+            record = await execute(experiment, job, fault.id, fault if index in eligible else None,
+                                   stale.get(index), announce=announce)
+            journal.finish(record)
+            rows.append(record["row"])
 
     return {
         "version": 1,

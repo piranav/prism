@@ -34,7 +34,7 @@ def discover_steps(experiment):
     experiment.steps.sort()
 
 
-def configuration(experiment, path, repeats, max_runs):
+def configuration(experiment, path, repeats, max_runs, max_steps, timeout):
     roots = [experiment.agent, *(item.function for item in [*experiment.signals, *experiment.faults])]
     files = {path}
     for root in roots:
@@ -43,7 +43,7 @@ def configuration(experiment, path, repeats, max_runs):
             if source and Path(source).is_file():
                 files.add(Path(source).resolve())
     return {
-        "version": 3,
+        "version": 4,
         "files": {str(file): sha256(file.read_bytes()).hexdigest() for file in sorted(files)},
         "source": experiment.source,
         "cases": [encode(asdict(case)) for case in experiment.cases],
@@ -53,4 +53,6 @@ def configuration(experiment, path, repeats, max_runs):
         "faults": [fault.metadata() for fault in experiment.faults],
         "repeats": repeats,
         "max_runs": max_runs,
+        "max_steps": max_steps,
+        "timeout": timeout,
     }
