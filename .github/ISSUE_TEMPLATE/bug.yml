@@ -1,0 +1,21 @@
+name: Something is broken
+description: Report a bug in Prism
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the output, but remove any API keys or private data first.
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      description: A small agent that shows the problem helps most.
+    validations: {required: true}
+  - type: input
+    id: versions
+    attributes:
+      label: Python version, operating system and agent SDK
+    validations: {required: true}

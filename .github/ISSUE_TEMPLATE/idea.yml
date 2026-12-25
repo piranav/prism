@@ -1,0 +1,8 @@
+name: Idea or new SDK
+description: Suggest a feature, an adapter or a real agent to try
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do, and what gets in the way?
+    validations: {required: true}

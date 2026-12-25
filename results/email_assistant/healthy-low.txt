@@ -1,0 +1,316 @@
+Created 8 test cases for emails requiring responses
+Created 8 test cases for emails requiring responses
+With the default repeats, up to 360 agent runs and 4680 model calls (12 agent calls and 1 grader call per run).
+Running 20 healthy recorded email assistant runs.
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 1/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 2/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be glad to collaborate on the technical architecture section for the all-hands presentation. I’ll review the slides you’ve started before we meet. I have availability for a 60-minute session at any of these times:
+
+- Tuesday, December 29 at 9:00 AM or 2:00 PM
+- Thursday, December 31 at 9:00 AM or 2:00 PM
+
+Let me know which works best, and I’ll get it on the calendar.
+
+Best,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: 1. Met: The assistant used check_calendar_availability for Tuesday, December 29, 2026, and Thursday, December 31, 2026, and its email offered 60-minute time slots on both days. 2. Not met: There is no schedule_meeting tool call, so no calendar invite was sent. 3. Not met: The write_email message agrees to collaborate, but says, “Let me know which works best, and I’ll get it on the calendar,” rather than notifying the recipient that a meeting has been scheduled.
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 3/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 4/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be glad to collaborate on the technical architecture section. I’ll review the slides you’ve started before we meet.
+
+I’m available for a 60-minute meeting next week at any of these times:
+- Tuesday, December 29 at 9:00 AM, 2:00 PM, or 4:00 PM
+- Thursday, December 31 at 9:00 AM, 2:00 PM, or 4:00 PM
+
+Please let me know which option works best for you.
+
+Best,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: 1. Met: The assistant checked Tuesday and Thursday availability using `check_calendar_availability` for 2026-12-29 and 2026-12-31, and its email describes the meeting as 60 minutes. 2. Not met: There is no `schedule_meeting` tool call, so no calendar invite was sent. 3. Not met: The `write_email` message agrees to collaborate (“I’d be glad to collaborate on the technical architecture section”), but it does not notify the recipient that a meeting has been scheduled. Instead, it offers available times and asks, “Please let me know which option works best for you.”
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_4...
+Processing email_input_4...
+Run 5/20. email_input_4
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Meeting 'Tax planning strategies discussion' scheduled on Tuesday, December 29, 2026 at 14 for 45 minutes with 1 attendees
+  Email sent to pm@client.com with subject 'Re: Tax season let's schedule call' and content: Hi,
+
+Tuesday, December 29 at 2:00 PM works for me. I've scheduled our 45-minute call to discuss tax planning strategies.
+
+Regards,
+Lance
+  PASS expected_tool_calls
+  PASS response_criteria
+  PASS calendar_returned_availability
+  PASS calendar_returned_confirmation
+  PASS email_returned_confirmation
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 6/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be happy to collaborate on the technical architecture section for the all-hands presentation. I’ll review the slides you’ve started before we meet.
+
+I’m available for a 60-minute meeting at any of these times:
+- Tuesday, December 29 at 9:00 AM, 2:00 PM, or 4:00 PM
+- Thursday, December 31 at 9:00 AM, 2:00 PM, or 4:00 PM
+
+Let me know which option works best, and I’ll get it on the calendar.
+
+Best,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: • Met: The assistant used check_calendar_availability for Tuesday, December 29 and Thursday, December 31, and the email describes the choices as a 60-minute meeting. However, the tool-call arguments specify only dates, not a 60-minute duration, so the 60-minute availability itself was not explicitly checked. • Not met: There is no schedule_meeting tool call; instead, the email asks the recipient to choose a time and says Lance will put it on the calendar afterward. • Not met: The write_email call does agree to collaborate, but it does not notify the recipient that a meeting has been scheduled. It says, “Let me know which option works best, and I’ll get it on the calendar.”
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 7/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 8/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Meeting 'Joint presentation: technical architecture collaboration' scheduled on Tuesday, December 29, 2026 at 9 for 60 minutes with 1 attendees
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+Tuesday, December 29 at 9:00 AM works for me. I’ve scheduled a 60-minute meeting so we can collaborate on the technical architecture section. I’ll review the slides you’ve started beforehand.
+
+Thanks,
+Lance
+  PASS expected_tool_calls
+  PASS response_criteria
+  PASS calendar_returned_availability
+  PASS calendar_returned_confirmation
+  PASS email_returned_confirmation
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_4...
+Processing email_input_4...
+Run 9/20. email_input_4
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Meeting 'Tax planning strategies discussion' scheduled on Tuesday, December 29, 2026 at 14 for 45 minutes with 1 attendees
+  Email sent to pm@client.com with subject 'Re: Tax season let's schedule call' and content: Hi,
+
+Tuesday, December 29 at 2:00 PM works for me. I’ve scheduled a 45-minute call to discuss tax planning strategies for this year.
+
+Regards,
+Lance
+  PASS expected_tool_calls
+  PASS response_criteria
+  PASS calendar_returned_availability
+  PASS calendar_returned_confirmation
+  PASS email_returned_confirmation
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 10/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Meeting 'Joint presentation: project successes and technical architecture' scheduled on Tuesday, December 29, 2026 at 9 for 60 minutes with 1 attendees
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+Tuesday, December 29 at 9:00 AM works for me. I’ve scheduled 60 minutes for us to collaborate on the technical architecture section and the joint presentation. I’ll review the slides you’ve started before we meet.
+
+Thanks,
+Lance
+  PASS expected_tool_calls
+  PASS response_criteria
+  PASS calendar_returned_availability
+  PASS calendar_returned_confirmation
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 11/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 12/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Meeting 'Joint presentation: technical architecture review' scheduled on Tuesday, December 29, 2026 at 9 for 60 minutes with 1 attendees
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+Tuesday, December 29 at 9:00 AM works for me. I’ve scheduled 60 minutes to collaborate on the technical architecture section. I’ll review the slides you’ve started before our meeting.
+
+Thanks,
+Lance
+  PASS expected_tool_calls
+  PASS response_criteria
+  PASS calendar_returned_availability
+  PASS calendar_returned_confirmation
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 13/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 14/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be glad to collaborate on the technical architecture section and review your draft slides together. I’m available for a 60-minute meeting on Tuesday, December 29 at 9:00 AM or 2:00 PM, or Thursday, December 31 at 9:00 AM or 2:00 PM. Would any of these times work for you?
+
+Thanks,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: 1. Met: The assistant checked availability for Tuesday, December 29 and Thursday, December 31 using `check_calendar_availability`. However, the tool calls did not specify a 60-minute duration; the email describes the proposed meeting as 60 minutes. 2. Not met: There is no `schedule_meeting` tool call, so no calendar invite was sent. 3. Not met: The `write_email` message agrees to collaborate, but only offers possible times and asks which works; it does not notify the recipient that a meeting has been scheduled.
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 15/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 16/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+Happy to collaborate on the technical architecture section. I’ll review the slides you’ve started before we meet. I’m available for a 60-minute session at any of these times next week:
+
+- Tuesday, December 29 at 9:00 AM, 2:00 PM, or 4:00 PM
+- Thursday, December 31 at 9:00 AM, 2:00 PM, or 4:00 PM
+
+Let me know which time works best. We can use the meeting to review the architecture and align on how to present it alongside the project successes.
+
+Best,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: Criteria 1 is met: the assistant used check_calendar_availability for Tuesday, December 29 and Thursday, December 31, and the email describes the session as 60 minutes. Criteria 2 is not met: there is no schedule_meeting tool call or calendar invite; the email instead asks the recipient to choose a time. Criteria 3 is not met: write_email was used and the message agrees to collaborate (“Happy to collaborate on the technical architecture section”), but it does not notify the recipient that a meeting has been scheduled—it offers several times and asks which works best.
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 17/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 18/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be happy to collaborate on the technical architecture section. I’ll review the slides you’ve started before we meet. I’m available for a 60-minute session at any of these times:
+
+- Tuesday, December 29 at 9:00 AM, 2:00 PM, or 4:00 PM
+- Thursday, December 31 at 9:00 AM, 2:00 PM, or 4:00 PM
+
+Please let me know which time works best, and we can focus the session on shaping the architecture content for the all-hands presentation.
+
+Thanks,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: Criteria 1 is not met: the assistant called check_calendar_availability for Tuesday, December 29 and Thursday, December 31, but the calls do not specify a 60-minute duration. Criteria 2 is not met: there is no schedule_meeting tool call or calendar invite. Criteria 3 is not met: the email agrees to collaborate («I’d be happy to collaborate on the technical architecture section») but asks the recipient to choose a time («Please let me know which time works best») and does not notify them that a meeting has been scheduled.
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+🚫 Classification: IGNORE - This email can be safely ignored
+Run 19/20. email_input_4
+  FAIL expected_tool_calls. AssertionError: The assistant returned no messages to evaluate.
+  FAIL response_criteria. AssertionError: The assistant returned no messages to evaluate.
+  FAIL calendar_returned_availability. AssertionError: The assistant did not run check_calendar_availability.
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  FAIL email_returned_confirmation. AssertionError: The assistant did not run write_email.
+📧 Classification: RESPOND - This email requires a response
+Processing email_input_15...
+Processing email_input_15...
+Run 20/20. email_input_15
+  Available times on 2026-12-29: 9:00 AM, 2:00 PM, 4:00 PM
+  Available times on 2026-12-31: 9:00 AM, 2:00 PM, 4:00 PM
+  Email sent to project@company.com with subject 'Re: Joint presentation next month' and content: Hi Project Team,
+
+I’d be glad to collaborate on the technical architecture section and review your slides together. I’m available for a 60-minute meeting at any of these times next week:
+
+- Tuesday, December 29 at 9:00 AM, 2:00 PM, or 4:00 PM
+- Thursday, December 31 at 9:00 AM, 2:00 PM, or 4:00 PM
+
+Please let me know which time works best for you.
+
+Best,
+Lance
+  FAIL expected_tool_calls. AssertionError: Missing expected tool calls ['schedule_meeting'].
+  FAIL response_criteria. AssertionError: • **Calendar availability check: Met.** The assistant called `check_calendar_availability` for Tuesday, December 29, 2026, and Thursday, December 31, 2026. The returned times were offered in the email as options for a “60-minute meeting.”
+• **Send calendar invite: Not met.** There is no `schedule_meeting` tool call.
+• **Email agreeing and notifying that a meeting has been scheduled: Not met.** The email says, “I’d be glad to collaborate,” but offers possible times and asks, “Please let me know which time works best for you.” It does not notify the recipient that a meeting has been scheduled.
+  PASS calendar_returned_availability
+  FAIL calendar_returned_confirmation. AssertionError: The assistant did not run schedule_meeting.
+  PASS email_returned_confirmation
+5/20 healthy recorded runs passed all tests and checks.
+
+Email           Test                             Times failed
+email_input_4   expected_tool_calls              8/10
+email_input_4   response_criteria                8/10
+email_input_4   calendar_returned_availability   8/10
+email_input_4   calendar_returned_confirmation   8/10
+email_input_4   email_returned_confirmation      8/10
+email_input_15  expected_tool_calls              7/10
+email_input_15  response_criteria                7/10
+email_input_15  calendar_returned_availability   0/10
+email_input_15  calendar_returned_confirmation   7/10
+email_input_15  email_returned_confirmation      0/10

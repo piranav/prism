@@ -2,17 +2,28 @@
 name = "prism"
 version = "0.1.0"
 description = "Find the failures your tests cannot tell apart"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["ai-agents", "llm", "testing", "evals", "fault-injection"]
 requires-python = ">=3.10"
 dependencies = ["numpy"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+openai = ["openai-agents"]
+langchain = ["langchain", "langgraph"]
+claude = ["claude-agent-sdk"]
+
+[project.urls]
+Homepage = "https://github.com/piranav/prism"
+Issues = "https://github.com/piranav/prism/issues"
 
 [project.scripts]
 prism = "prism.sdk.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
