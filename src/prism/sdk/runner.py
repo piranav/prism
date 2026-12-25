@@ -57,7 +57,7 @@ async def capture(function, case, fault=None, stale_output=None, *, declared=(),
         announce(f"Step {name!r} ran without Prism's recording context. Submit it to the thread with "
                  "contextvars.copy_context().run to record it.")
     trace = tuple(replace(entry) for entry in recording.trace)
-    return Run(case.input, snapshot(output), snapshot(case.expected), trace, error)
+    return Run(case.input, snapshot(output), snapshot(case.expected), trace, error, tuple(recording.links))
 
 
 async def score(run, signals, *, healthy_number=None):
@@ -185,7 +185,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         for repeat_index in range(repeats)
         for case_index, case in enumerate(experiment.cases)
     ]
-    rows, baselines = [], []
+    rows, baselines, links = [], [], []
     saved = tuple(journal.finished)
 
     def saved_row(job, condition):
@@ -204,6 +204,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         previous = saved_row(job, "healthy")
         if previous is not None:
             baselines.append(previous["baseline"])
+            links.extend(tuple(link) for link in previous.get("links", ()))
             continue
         journal.start(limit)
         run = await capture(experiment.agent, job.case, declared=experiment.steps, announce=announce)
@@ -218,8 +219,9 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
             raise
         baseline = baseline_from(run)
         entry = row(job, "healthy", run, fired, evidence)
-        journal.finish({"row": entry, "baseline": baseline})
+        journal.finish({"row": entry, "baseline": baseline, "links": run.links})
         baselines.append(baseline)
+        links.extend(run.links)
         rows.append(entry)
 
     components = list(dict.fromkeys(step for baseline in baselines for step in baseline))
@@ -256,7 +258,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, announce=print)
         "version": 1,
         "source": experiment.source,
         "system": {"name": getattr(experiment.agent, "__name__", type(experiment.agent).__name__),
-                   "components": components, "links": []},
+                   "components": components, "links": [list(link) for link in dict.fromkeys(links)]},
         "conditions": [HEALTHY, *(fault.metadata() for fault, _, _ in planned)],
         "signals": [signal.metadata() for signal in experiment.signals],
         "runs": rows,

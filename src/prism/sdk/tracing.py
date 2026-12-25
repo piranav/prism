@@ -26,6 +26,7 @@ class Run:
     expected: dict
     trace: tuple[Step, ...]
     error: str | None = None
+    links: tuple[tuple[str, str], ...] = ()
 
     def step(self, name):
         """Return the first call of a step, or an empty record if it was skipped."""
@@ -41,6 +42,7 @@ class Recording:
     closed: bool = False
     declared: set[str] = field(default_factory=set)
     untraced: set[str] = field(default_factory=set)
+    links: list[tuple[str, str]] = field(default_factory=list)
     lock: Lock = field(default_factory=Lock, repr=False)
 
 
@@ -65,6 +67,13 @@ def note_untraced(name):
         for recording in _running.values():
             if name in recording.declared:
                 recording.untraced.add(name)
+
+
+def record_link(source, target):
+    recording = active.get()
+    if recording is not None and not recording.closed:
+        with recording.lock:
+            recording.links.append((source, target))
 
 
 def snapshot(value):
