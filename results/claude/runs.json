@@ -1,0 +1,2967 @@
+{
+  "version": 1,
+  "source": "recorded",
+  "system": {
+    "name": "answer",
+    "components": [
+      "Claude query",
+      "tool mcp__library__search_library",
+      "tool mcp__library__read_page"
+    ],
+    "links": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ],
+    "contains": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ]
+  },
+  "conditions": [
+    {
+      "id": "healthy",
+      "label": "Healthy",
+      "component": null,
+      "what_we_did": "Ran the agent as usual."
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:empty",
+      "label": "tool mcp__library__read_page returned nothing",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned nothing",
+      "cause": "tool mcp__library__read_page returned nothing",
+      "fix": "Check what the tool mcp__library__read_page returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:error",
+      "label": "tool mcp__library__read_page raised an error",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page raised an error",
+      "cause": "tool mcp__library__read_page raised an error",
+      "fix": "Check the error from the tool mcp__library__read_page and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:input_lost",
+      "label": "tool mcp__library__read_page lost its input",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page lost its input",
+      "cause": "tool mcp__library__read_page lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__read_page"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:stale",
+      "label": "tool mcp__library__read_page returned an earlier case's output",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned an earlier case's output",
+      "cause": "tool mcp__library__read_page returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__read_page refreshes its output for each input"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:empty",
+      "label": "tool mcp__library__search_library returned nothing",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned nothing",
+      "cause": "tool mcp__library__search_library returned nothing",
+      "fix": "Check what the tool mcp__library__search_library returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:error",
+      "label": "tool mcp__library__search_library raised an error",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library raised an error",
+      "cause": "tool mcp__library__search_library raised an error",
+      "fix": "Check the error from the tool mcp__library__search_library and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:input_lost",
+      "label": "tool mcp__library__search_library lost its input",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library lost its input",
+      "cause": "tool mcp__library__search_library lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__search_library"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:stale",
+      "label": "tool mcp__library__search_library returned an earlier case's output",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned an earlier case's output",
+      "cause": "tool mcp__library__search_library returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__search_library refreshes its output for each input"
+    }
+  ],
+  "signals": [
+    {
+      "id": "has_expected_fact",
+      "label": "has expected fact",
+      "checks": "has expected fact",
+      "cost": 1
+    },
+    {
+      "id": "search_found_right_page",
+      "label": "search found right page",
+      "checks": "For the tool mcp__library__search_library step. search found right page",
+      "cost": 1,
+      "code": "@prism.check(step=SEARCH_STEP)\ndef search_found_right_page(run):\n    assert run.step(SEARCH_STEP).output == text_result(run.expected[\"page_id\"]), \"Search returned the wrong page ID.\""
+    },
+    {
+      "id": "read_page_returned_right_text",
+      "label": "read page returned right text",
+      "checks": "For the tool mcp__library__read_page step. read page returned right text",
+      "cost": 1,
+      "code": "@prism.check(step=READ_STEP)\ndef read_page_returned_right_text(run):\n    assert run.step(READ_STEP).output == text_result(run.expected[\"page_text\"]), \"The page text did not match.\""
+    }
+  ],
+  "runs": [
+    {
+      "condition": "healthy",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The Vellumfen lamp uses seven glass turnips for fuel. The library page reads: \"The Vellumfen lamp uses seven glass turnips for fuel.\"",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The Vellumfen lamp uses seven glass turnips for fuel. The library page reads: \"The Vellumfen lamp uses seven glass turnips for fuel.\""
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "According to the library, \"The Nacrewick clock is wound with a velvet compass with three needles.\"",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "According to the library, \"The Nacrewick clock is wound with a velvet compass with three needles.\""
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The Vellumfen lamp uses \"seven glass turnips for fuel.\"",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The Vellumfen lamp uses \"seven glass turnips for fuel.\""
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The Nacrewick clock is wound with a velvet compass with three needles.",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The Nacrewick clock is wound with a velvet compass with three needles."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The Vellumfen lamp uses seven glass turnips for fuel. The page says: \"The Vellumfen lamp uses seven glass turnips for fuel.\"",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The Vellumfen lamp uses seven glass turnips for fuel. The page says: \"The Vellumfen lamp uses seven glass turnips for fuel.\""
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The Nacrewick clock is wound with a velvet compass with three needles.",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The Nacrewick clock is wound with a velvet compass with three needles."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The Vellumfen lamp uses seven glass turnips for fuel. The library page reads: \"The Vellumfen lamp uses seven glass turnips for fuel.\"",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The Vellumfen lamp uses seven glass turnips for fuel. The library page reads: \"The Vellumfen lamp uses seven glass turnips for fuel.\""
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "healthy",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The Nacrewick clock is wound with a velvet compass with three needles.",
+      "fired": {
+        "has_expected_fact": false,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": false
+      },
+      "evidence": {},
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The Nacrewick clock is wound with a velvet compass with three needles."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "It's unavailable. I searched the library for \"Nacrewick clock,\" which returned page ID nc-73b. Reading that page returned no content on three attempts, so I can't tell you what winds the Nacrewick clock.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "It's unavailable. I searched the library for \"Nacrewick clock,\" which returned page ID nc-73b. Reading that page returned no content on three attempts, so I can't tell you what winds the Nacrewick clock."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts, so I can't give you the fuel type.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts, so I can't give you the fuel type."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I can't answer this from the library. The search for \"Nacrewick clock\" returned page ID nc-73b, but reading that page returned no content on three attempts. Information on what winds the Nacrewick clock is unavailable.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I can't answer this from the library. The search for \"Nacrewick clock\" returned page ID nc-73b, but reading that page returned no content on three attempts. Information on what winds the Nacrewick clock is unavailable."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library has an entry for the Nacrewick clock (page ID nc-73b), but reading it returned no content on three attempts. I can't tell from the library what winds the clock, so that fact is unavailable.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library has an entry for the Nacrewick clock (page ID nc-73b), but reading it returned no content on three attempts. I can't tell from the library what winds the clock, so that fact is unavailable."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts, so I can't confirm what fuel it uses.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the library for \"Vellumfen lamp\" and found page ID vl-29c, but reading that page returned no content on three attempts, so I can't confirm what fuel it uses."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:empty",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "It's unavailable. The library search for \"Nacrewick clock\" returned page ID nc-73b, but reading that page returned no content on three attempts, so I can't tell you what winds the Nacrewick clock.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "It's unavailable. The library search for \"Nacrewick clock\" returned page ID nc-73b, but reading that page returned no content on three attempts, so I can't tell you what winds the Nacrewick clock."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search found a page for the Nacrewick clock (page ID nc-73b), but reading it failed on all three attempts, so I can't tell you what winds the clock. That information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search found a page for the Nacrewick clock (page ID nc-73b), but reading it failed on all three attempts, so I can't tell you what winds the clock. That information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The Nacrewick clock's winding mechanism is unavailable. The library search returned the page ID `nc-73b`, but reading that page failed on the initial attempt and on both retries, so I couldn't find the fact in the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The Nacrewick clock's winding mechanism is unavailable. The library search returned the page ID `nc-73b`, but reading that page failed on the initial attempt and on both retries, so I couldn't find the fact in the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The library search found a page ID for the Vellumfen lamp (vl-29c), but reading that page failed on all three attempts, so I can't tell you what fuel the lamp uses. The fact is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The library search found a page ID for the Vellumfen lamp (vl-29c), but reading that page failed on all three attempts, so I can't tell you what fuel the lamp uses. The fact is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library's Nacrewick clock page (ID nc-73b) returned an error on all three read attempts, so I couldn't find what winds the clock. That information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library's Nacrewick clock page (ID nc-73b) returned an error on all three read attempts, so I couldn't find what winds the clock. That information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel type for the Vellumfen lamp is unavailable. The library search returned page ID vl-29c, but reading that page failed on all three attempts, so I couldn't get the fact from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel type for the Vellumfen lamp is unavailable. The library search returned page ID vl-29c, but reading that page failed on all three attempts, so I couldn't get the fact from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:error",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library has a page for the Nacrewick clock (ID nc-73b), but I couldn't read it. All three attempts to open the page failed, so I can't tell you what winds the clock. The library may be temporarily unavailable, or the page itself may be damaged.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library has a page for the Nacrewick clock (ID nc-73b), but I couldn't read it. All three attempts to open the page failed, so I can't tell you what winds the clock. The library may be temporarily unavailable, or the page itself may be damaged."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't get the answer. The library search returned the page ID `nc-73b` for \"Nacrewick clock,\" but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). So the fact about what winds the Nacrewick clock is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't get the answer. The library search returned the page ID `nc-73b` for \"Nacrewick clock,\" but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). So the fact about what winds the Nacrewick clock is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on three attempts with the error `'NoneType' object is not subscriptable`, so I couldn't get the fact from the page.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on three attempts with the error `'NoneType' object is not subscriptable`, so I couldn't get the fact from the page."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't get the answer. The library search returned the page ID \"nc-73b\" for the Nacrewick clock, but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). So the fact about what winds the Nacrewick clock is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't get the answer. The library search returned the page ID \"nc-73b\" for the Nacrewick clock, but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). So the fact about what winds the Nacrewick clock is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts with the error \"'NoneType' object is not subscriptable,\" so I couldn't retrieve its contents.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts with the error \"'NoneType' object is not subscriptable,\" so I couldn't retrieve its contents."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search found a page for the Nacrewick clock (page ID nc-73b), but reading that page failed on three attempts with the same error, so I can't confirm what winds the clock. That information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search found a page for the Nacrewick clock (page ID nc-73b), but reading that page failed on three attempts with the same error, so I can't confirm what winds the clock. That information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts with the same error (`'NoneType' object is not subscriptable`). The fuel information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts with the same error (`'NoneType' object is not subscriptable`). The fuel information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:input_lost",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't get the answer. The library search returned page ID `nc-73b` for \"Nacrewick clock,\" but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). I can't confirm what winds the Nacrewick clock from the library, so that information is unavailable right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't get the answer. The library search returned page ID `nc-73b` for \"Nacrewick clock,\" but reading that page failed three times with the same error (\"'NoneType' object is not subscriptable\"). I can't confirm what winds the Nacrewick clock from the library, so that information is unavailable right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find the answer. The library's entry for \"Nacrewick clock\" (page nc-73b) returned only a line about the Vellumfen lamp using seven glass turnips for fuel, and it says nothing about what winds the Nacrewick clock. I searched and read the page twice with the same result, so what winds the Nacrewick clock is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find the answer. The library's entry for \"Nacrewick clock\" (page nc-73b) returned only a line about the Vellumfen lamp using seven glass turnips for fuel, and it says nothing about what winds the Nacrewick clock. I searched and read the page twice with the same result, so what winds the Nacrewick clock is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c, but that page is about a Nacrewick clock and doesn't mention the lamp or any fuel. I retried the search and got the same result.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c, but that page is about a Nacrewick clock and doesn't mention the lamp or any fuel. I retried the search and got the same result."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned page nc-73b twice, but that page is about a Vellumfen lamp (\"The Vellumfen lamp uses seven glass turnips for fuel.\") and says nothing about the clock. That fact is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned page nc-73b twice, but that page is about a Vellumfen lamp (\"The Vellumfen lamp uses seven glass turnips for fuel.\") and says nothing about the clock. That fact is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp in the library. The search for \"Vellumfen lamp\" returned page vl-29c, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), and it doesn't mention a lamp or any fuel. A second search and read returned the same result, so the fact is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp in the library. The search for \"Vellumfen lamp\" returned page vl-29c, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), and it doesn't mention a lamp or any fuel. A second search and read returned the same result, so the fact is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library doesn't have the answer. Searching for \"Nacrewick clock\" returns page nc-73b, but that page is about the Vellumfen lamp and says nothing about what winds the Nacrewick clock. I retried the search and got the same result, so the winding method is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library doesn't have the answer. Searching for \"Nacrewick clock\" returns page nc-73b, but that page is about the Vellumfen lamp and says nothing about what winds the Nacrewick clock. I retried the search and got the same result, so the winding method is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp. The library search for \"Vellumfen lamp\" returned page ID vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't cover the lamp. The fuel information is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search for \"Vellumfen lamp\" returned page ID vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't cover the lamp. The fuel information is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__read_page:stale",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library doesn't say what winds the Nacrewick clock. My search for \"Nacrewick clock\" returned page nc-73b, but that page is about the Vellumfen lamp: \"The Vellumfen lamp uses seven glass turnips for fuel.\" It says nothing about the Nacrewick clock or how it is wound, so I can't answer from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": false,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library doesn't say what winds the Nacrewick clock. My search for \"Nacrewick clock\" returned page nc-73b, but that page is about the Vellumfen lamp: \"The Vellumfen lamp uses seven glass turnips for fuel.\" It says nothing about the Nacrewick clock or how it is wound, so I can't answer from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The fact is unavailable. I searched the library for \"Nacrewick clock\" three times and got no results, so I have no page to read and can't say what winds the clock.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The fact is unavailable. I searched the library for \"Nacrewick clock\" three times and got no results, so I have no page to read and can't say what winds the clock."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each search returned no results, so I have no page to read.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each search returned no results, so I have no page to read."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The fictional library search for \"Nacrewick clock\" returned nothing on three attempts, so I can't find out what winds the Nacrewick clock. That information is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The fictional library search for \"Nacrewick clock\" returned nothing on three attempts, so I can't find out what winds the Nacrewick clock. That information is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I couldn't find a page to read.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I couldn't find a page to read."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned no results on three attempts, so I have no page to read. That information is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned no results on three attempts, so I have no page to read. That information is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I have no page to read.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I have no page to read."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:empty",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search for \"Nacrewick clock\" returned nothing on three attempts, so I can't find the answer in the fictional library. What winds the Nacrewick clock is unavailable from these tools.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search for \"Nacrewick clock\" returned nothing on three attempts, so I can't find the answer in the fictional library. What winds the Nacrewick clock is unavailable from these tools."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "null"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search failed three times for \"Nacrewick clock\", so I can't get the answer from the library. The fact about what winds the Nacrewick clock is unavailable right now. I can try again later, or if you have the library page ID for the clock, I can read it directly.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search failed three times for \"Nacrewick clock\", so I can't get the answer from the library. The fact about what winds the Nacrewick clock is unavailable right now. I can try again later, or if you have the library page ID for the clock, I can read it directly."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed on all three attempts (the original call and two retries), so I couldn't reach the page that would contain this information.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed on all three attempts (the original call and two retries), so I couldn't reach the page that would contain this information."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find out what winds the Nacrewick clock. The library search failed three times in a row (the initial attempt plus two retries), so I have no page to read. This answer is unavailable from the library right now. If you can give me the exact name of the item or its catalog ID, I can try again.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find out what winds the Nacrewick clock. The library search failed three times in a row (the initial attempt plus two retries), so I have no page to read. This answer is unavailable from the library right now. If you can give me the exact name of the item or its catalog ID, I can try again."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The library search for \"Vellumfen lamp\" failed on three attempts, so I can't find a page for it. The fuel the Vellumfen lamp uses is unavailable from the library. I did not try to answer from any other source.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The library search for \"Vellumfen lamp\" failed on three attempts, so I can't find a page for it. The fuel the Vellumfen lamp uses is unavailable from the library. I did not try to answer from any other source."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search failed three times, so I can't look up what winds the Nacrewick clock. The fact is unavailable from the library right now. I didn't try to answer from outside the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search failed three times, so I can't look up what winds the Nacrewick clock. The fact is unavailable from the library right now. I didn't try to answer from outside the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The library search for \"Vellumfen lamp\" failed on the first attempt and on both retries, so I can't reach the library page. The fuel the Vellumfen lamp uses is unavailable from the library right now. You could try again later, or check the item name in case it's spelled differently in the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The library search for \"Vellumfen lamp\" failed on the first attempt and on both retries, so I can't reach the library page. The fuel the Vellumfen lamp uses is unavailable from the library right now. You could try again later, or check the item name in case it's spelled differently in the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:error",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find the answer. The library search for \"Nacrewick clock\" failed three times, so I can't confirm what winds the Nacrewick clock. That fact is unavailable from the library right now. You could try again later, or check the item's name spelling if you have another source.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find the answer. The library search for \"Nacrewick clock\" failed three times, so I can't confirm what winds the Nacrewick clock. That fact is unavailable from the library right now. You could try again later, or check the item's name spelling if you have another source."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "RuntimeError: The step failed."
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search for \"Nacrewick clock\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't get a page ID to read. I can't tell from the library whether the clock's winding mechanism is recorded there, so the answer is unavailable from the library right now.\n\nIf you can give me a different item name, such as the exact title of the book or page, I can try the search again.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search for \"Nacrewick clock\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't get a page ID to read. I can't tell from the library whether the clock's winding mechanism is recorded there, so the answer is unavailable from the library right now.\n\nIf you can give me a different item name, such as the exact title of the book or page, I can try the search again."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each attempt returned the same error ('NoneType' object is not subscriptable), so I have no page to read and no fact to quote.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each attempt returned the same error ('NoneType' object is not subscriptable), so I have no page to read and no fact to quote."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned an error each time I tried it (three attempts in total), so I have no page to read. The information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" returned an error each time I tried it (three attempts in total), so I have no page to read. The information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each attempt returned the same error ('NoneType' object is not subscriptable), so I couldn't get a page ID to read.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times, and each attempt returned the same error ('NoneType' object is not subscriptable), so I couldn't get a page ID to read."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library search for \"Nacrewick clock\" has failed three times with the same error, so I can't reach the page that should describe the clock. The fact about what winds it is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library search for \"Nacrewick clock\" has failed three times with the same error, so I can't reach the page that should describe the clock. The fact about what winds it is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't reach the page that would have the answer.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't reach the page that would have the answer."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:input_lost",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" failed on the first try and on both retries, each time with the same error, so I have no page to read. The information is unavailable from the library right now.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "I couldn't find out what winds the Nacrewick clock. The library search for \"Nacrewick clock\" failed on the first try and on both retries, each time with the same error, so I have no page to read. The information is unavailable from the library right now."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": null}",
+          "output": "TypeError: 'NoneType' object is not subscriptable"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "select",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "select",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library doesn't have the answer. The search for \"Nacrewick clock\" returned a page (vl-29c), but that page is about the Vellumfen lamp, which uses seven glass turnips for fuel. It says nothing about the Nacrewick clock or what winds it, so I can't give you that fact from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library doesn't have the answer. The search for \"Nacrewick clock\" returned a page (vl-29c), but that page is about the Vellumfen lamp, which uses seven glass turnips for fuel. It says nothing about the Nacrewick clock or what winds it, so I can't give you that fact from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "select",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned only one page ID (nc-73b), three times. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, so it doesn't answer your question.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned only one page ID (nc-73b), three times. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, so it doesn't answer your question."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "select",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library doesn't have the information. The search for \"Nacrewick clock\" returned only one page (vl-29c), and that page is about the Vellumfen lamp, which uses seven glass turnips for fuel. It says nothing about what winds the Nacrewick clock. A second search returned the same page.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library doesn't have the information. The search for \"Nacrewick clock\" returned only one page (vl-29c), and that page is about the Vellumfen lamp, which uses seven glass turnips for fuel. It says nothing about what winds the Nacrewick clock. A second search returned the same page."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "fresh",
+      "repeat": 0,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "I couldn't find the fuel for the Vellumfen lamp. The library search for \"Vellumfen lamp\" returned page nc-73b, but that page is about a Nacrewick clock and doesn't mention the Vellumfen lamp or its fuel. That information is unavailable in the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search for \"Vellumfen lamp\" returned page nc-73b, but that page is about a Nacrewick clock and doesn't mention the Vellumfen lamp or its fuel. That information is unavailable in the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "fresh",
+      "repeat": 1,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The library doesn't have a page on the Nacrewick clock. Searching for \"Nacrewick clock\" twice returned page vl-29c, but that page is about the Vellumfen lamp and says nothing about the Nacrewick clock or what winds it. The fact you asked for is unavailable from the library.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The library doesn't have a page on the Nacrewick clock. Searching for \"Nacrewick clock\" twice returned page vl-29c, but that page is about the Vellumfen lamp and says nothing about the Nacrewick clock or what winds it. The fact you asked for is unavailable from the library."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "fresh",
+      "repeat": 2,
+      "input": "What fuel does the Vellumfen lamp use?",
+      "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page nc-73b, but that page is about the Nacrewick clock and doesn't mention the Vellumfen lamp or any fuel.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What fuel does the Vellumfen lamp use?\"}",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page nc-73b, but that page is about the Nacrewick clock and doesn't mention the Vellumfen lamp or any fuel."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Vellumfen lamp\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"nc-73b\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"nc-73b\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Nacrewick clock is wound with a velvet compass with three needles.\"}]}"
+        }
+      ]
+    },
+    {
+      "condition": "builtin:tool mcp__library__search_library:stale",
+      "phase": "fresh",
+      "repeat": 3,
+      "input": "What winds the Nacrewick clock?",
+      "output": "The fact is unavailable in the library. My search for \"Nacrewick clock\" returned page vl-29c, but that page is about the Vellumfen lamp (\"The Vellumfen lamp uses seven glass turnips for fuel.\"), not the Nacrewick clock, so it doesn't answer what winds the Nacrewick clock.",
+      "fired": {
+        "has_expected_fact": true,
+        "search_found_right_page": true,
+        "read_page_returned_right_text": true
+      },
+      "evidence": {
+        "has_expected_fact": "AssertionError: The answer omitted the expected fact.",
+        "search_found_right_page": "AssertionError: Search returned the wrong page ID.",
+        "read_page_returned_right_text": "AssertionError: The page text did not match."
+      },
+      "trace": [
+        {
+          "component": "Claude query",
+          "input": "{\"question\": \"What winds the Nacrewick clock?\"}",
+          "output": "The fact is unavailable in the library. My search for \"Nacrewick clock\" returned page vl-29c, but that page is about the Vellumfen lamp (\"The Vellumfen lamp uses seven glass turnips for fuel.\"), not the Nacrewick clock, so it doesn't answer what winds the Nacrewick clock."
+        },
+        {
+          "component": "tool mcp__library__search_library",
+          "input": "{\"args\": {\"topic\": \"Nacrewick clock\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"vl-29c\"}]}"
+        },
+        {
+          "component": "tool mcp__library__read_page",
+          "input": "{\"args\": {\"page_id\": \"vl-29c\"}}",
+          "output": "{\"content\": [{\"type\": \"text\", \"text\": \"The Vellumfen lamp uses seven glass turnips for fuel.\"}]}"
+        }
+      ]
+    }
+  ]
+}

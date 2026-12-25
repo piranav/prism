@@ -1,0 +1,2088 @@
+{
+  "version": 1,
+  "source": "recorded",
+  "system": {
+    "name": "answer",
+    "components": [
+      "Claude query",
+      "tool mcp__library__search_library",
+      "tool mcp__library__read_page"
+    ],
+    "links": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ],
+    "contains": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ]
+  },
+  "conditions": [
+    {
+      "id": "healthy",
+      "label": "Healthy",
+      "component": null,
+      "what_we_did": "Ran the agent as usual."
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:empty",
+      "label": "tool mcp__library__read_page returned nothing",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned nothing",
+      "cause": "tool mcp__library__read_page returned nothing",
+      "fix": "Check what the tool mcp__library__read_page returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:error",
+      "label": "tool mcp__library__read_page raised an error",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page raised an error",
+      "cause": "tool mcp__library__read_page raised an error",
+      "fix": "Check the error from the tool mcp__library__read_page and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:input_lost",
+      "label": "tool mcp__library__read_page lost its input",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page lost its input",
+      "cause": "tool mcp__library__read_page lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__read_page"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:stale",
+      "label": "tool mcp__library__read_page returned an earlier case's output",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned an earlier case's output",
+      "cause": "tool mcp__library__read_page returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__read_page refreshes its output for each input"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:empty",
+      "label": "tool mcp__library__search_library returned nothing",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned nothing",
+      "cause": "tool mcp__library__search_library returned nothing",
+      "fix": "Check what the tool mcp__library__search_library returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:error",
+      "label": "tool mcp__library__search_library raised an error",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library raised an error",
+      "cause": "tool mcp__library__search_library raised an error",
+      "fix": "Check the error from the tool mcp__library__search_library and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:input_lost",
+      "label": "tool mcp__library__search_library lost its input",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library lost its input",
+      "cause": "tool mcp__library__search_library lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__search_library"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:stale",
+      "label": "tool mcp__library__search_library returned an earlier case's output",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned an earlier case's output",
+      "cause": "tool mcp__library__search_library returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__search_library refreshes its output for each input"
+    }
+  ],
+  "signals": [
+    {
+      "id": "has_expected_fact",
+      "label": "has expected fact",
+      "checks": "has expected fact",
+      "cost": 1
+    },
+    {
+      "id": "search_found_right_page",
+      "label": "search found right page",
+      "checks": "For the tool mcp__library__search_library step. search found right page",
+      "cost": 1,
+      "code": "@prism.check(step=SEARCH_STEP)\ndef search_found_right_page(run):\n    assert run.step(SEARCH_STEP).output == text_result(run.expected[\"page_id\"]), \"Search returned the wrong page ID.\""
+    },
+    {
+      "id": "read_page_returned_right_text",
+      "label": "read page returned right text",
+      "checks": "For the tool mcp__library__read_page step. read page returned right text",
+      "cost": 1,
+      "code": "@prism.check(step=READ_STEP)\ndef read_page_returned_right_text(run):\n    assert run.step(READ_STEP).output == text_result(run.expected[\"page_text\"]), \"The page text did not match.\""
+    }
+  ],
+  "settings": {
+    "min_gap": 0.8,
+    "missed_weight": 3.0
+  },
+  "have": [
+    "has_expected_fact"
+  ],
+  "add": [
+    {
+      "check": "search_found_right_page",
+      "solves": [
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      ]
+    }
+  ],
+  "no_help": [],
+  "told_apart": {
+    "now": 0,
+    "after": 16,
+    "of": 28
+  },
+  "noticed": {
+    "now": 8,
+    "after": 8,
+    "of": 8
+  },
+  "mixups": [
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:empty",
+        "if_passes": "builtin:tool mcp__library__read_page:empty",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:error",
+        "if_passes": "builtin:tool mcp__library__read_page:empty",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:input_lost",
+        "if_passes": "builtin:tool mcp__library__read_page:empty",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:stale",
+        "if_passes": "builtin:tool mcp__library__read_page:empty",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:empty",
+        "if_passes": "builtin:tool mcp__library__read_page:error",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:error",
+        "if_passes": "builtin:tool mcp__library__read_page:error",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:input_lost",
+        "if_passes": "builtin:tool mcp__library__read_page:error",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:stale",
+        "if_passes": "builtin:tool mcp__library__read_page:error",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:empty",
+        "if_passes": "builtin:tool mcp__library__read_page:input_lost",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:error",
+        "if_passes": "builtin:tool mcp__library__read_page:input_lost",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:input_lost",
+        "if_passes": "builtin:tool mcp__library__read_page:input_lost",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:stale",
+        "if_passes": "builtin:tool mcp__library__read_page:input_lost",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:empty",
+        "if_passes": "builtin:tool mcp__library__read_page:stale",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:error",
+        "if_passes": "builtin:tool mcp__library__read_page:stale",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:input_lost",
+        "if_passes": "builtin:tool mcp__library__read_page:stale",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": {
+        "check": "search_found_right_page",
+        "if_fails": "builtin:tool mcp__library__search_library:stale",
+        "if_passes": "builtin:tool mcp__library__read_page:stale",
+        "a": {
+          "select": [
+            0,
+            4
+          ],
+          "fresh": [
+            0,
+            4
+          ]
+        },
+        "b": {
+          "select": [
+            4,
+            4
+          ],
+          "fresh": [
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned the page ID \"vl-29c,\" but reading that page returned no content on three attempts, so I can't give you the fuel type from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__read_page:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "I couldn't find the fuel for the Vellumfen lamp. The library search returned the page ID vl-29c, but reading that page failed on all three attempts, so the fact is unavailable from the library.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search returned page ID `vl-29c`, but reading that page failed on all three attempts (the original call and two retries) with the error \"'NoneType' object is not subscriptable,\" so I couldn't get the page content.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" returned page vl-29c twice, but that page is about a Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), so it doesn't contain the fuel information.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched the fictional library for \"Vellumfen lamp\" three times and got no results, so I could not find a page to read.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:error",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:error",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search tool failed three times for \"Vellumfen lamp,\" so I couldn't find a page to read. The fact may exist in the fictional library, but I can't reach it right now.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:input_lost",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "mixed_up",
+      "example": {
+        "phase": "select",
+        "repeat": 0,
+        "a": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. The library search for \"Vellumfen lamp\" failed three times with the same error (\"'NoneType' object is not subscriptable\"), so I couldn't find the page or read the fuel information from it.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "b": {
+          "input": "What fuel does the Vellumfen lamp use?",
+          "output": "The fuel for the Vellumfen lamp is unavailable. I searched for \"Vellumfen lamp\" twice, and both times the library returned page nc-73b. That page is about the Nacrewick clock (\"The Nacrewick clock is wound with a velvet compass with three needles.\"), not the Vellumfen lamp, and it doesn't mention fuel.",
+          "failed": [
+            "has_expected_fact"
+          ]
+        },
+        "same_tests": true,
+        "same_output": false
+      },
+      "tests": [
+        {
+          "id": "has_expected_fact",
+          "a": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          },
+          "b": {
+            "select": [
+              4,
+              4
+            ],
+            "fresh": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "fix": null
+    }
+  ],
+  "issues": [
+    {
+      "kind": "mixed_up",
+      "a": {
+        "component": "tool mcp__library__read_page",
+        "conditions": [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__read_page:stale"
+        ]
+      },
+      "b": {
+        "component": "tool mcp__library__search_library",
+        "conditions": [
+          "builtin:tool mcp__library__search_library:empty",
+          "builtin:tool mcp__library__search_library:error",
+          "builtin:tool mcp__library__search_library:input_lost",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      },
+      "mixups": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "checks": [
+        "search_found_right_page"
+      ],
+      "unsolved": 0
+    }
+  ],
+  "same_step": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+  ]
+}

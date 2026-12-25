@@ -1,0 +1,1672 @@
+{
+  "version": 1,
+  "source": "recorded",
+  "system": {
+    "name": "answer",
+    "components": [
+      "Claude query",
+      "tool mcp__library__search_library",
+      "tool mcp__library__read_page"
+    ],
+    "links": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ],
+    "contains": [
+      [
+        "Claude query",
+        "tool mcp__library__search_library"
+      ],
+      [
+        "Claude query",
+        "tool mcp__library__read_page"
+      ]
+    ]
+  },
+  "conditions": [
+    {
+      "id": "healthy",
+      "label": "Healthy",
+      "component": null,
+      "what_we_did": "Ran the agent as usual."
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:empty",
+      "label": "tool mcp__library__read_page returned nothing",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned nothing",
+      "cause": "tool mcp__library__read_page returned nothing",
+      "fix": "Check what the tool mcp__library__read_page returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:error",
+      "label": "tool mcp__library__read_page raised an error",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page raised an error",
+      "cause": "tool mcp__library__read_page raised an error",
+      "fix": "Check the error from the tool mcp__library__read_page and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:input_lost",
+      "label": "tool mcp__library__read_page lost its input",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page lost its input",
+      "cause": "tool mcp__library__read_page lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__read_page"
+    },
+    {
+      "id": "builtin:tool mcp__library__read_page:stale",
+      "label": "tool mcp__library__read_page returned an earlier case's output",
+      "component": "tool mcp__library__read_page",
+      "what_we_did": "tool mcp__library__read_page returned an earlier case's output",
+      "cause": "tool mcp__library__read_page returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__read_page refreshes its output for each input"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:empty",
+      "label": "tool mcp__library__search_library returned nothing",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned nothing",
+      "cause": "tool mcp__library__search_library returned nothing",
+      "fix": "Check what the tool mcp__library__search_library returns"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:error",
+      "label": "tool mcp__library__search_library raised an error",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library raised an error",
+      "cause": "tool mcp__library__search_library raised an error",
+      "fix": "Check the error from the tool mcp__library__search_library and how its caller handles it"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:input_lost",
+      "label": "tool mcp__library__search_library lost its input",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library lost its input",
+      "cause": "tool mcp__library__search_library lost its input",
+      "fix": "Check the arguments passed to the tool mcp__library__search_library"
+    },
+    {
+      "id": "builtin:tool mcp__library__search_library:stale",
+      "label": "tool mcp__library__search_library returned an earlier case's output",
+      "component": "tool mcp__library__search_library",
+      "what_we_did": "tool mcp__library__search_library returned an earlier case's output",
+      "cause": "tool mcp__library__search_library returned an earlier case's output",
+      "fix": "Check how the tool mcp__library__search_library refreshes its output for each input"
+    }
+  ],
+  "signals": [
+    {
+      "id": "has_expected_fact",
+      "label": "has expected fact",
+      "checks": "has expected fact",
+      "cost": 1
+    },
+    {
+      "id": "search_found_right_page",
+      "label": "search found right page",
+      "checks": "For the tool mcp__library__search_library step. search found right page",
+      "cost": 1,
+      "code": "@prism.check(step=SEARCH_STEP)\ndef search_found_right_page(run):\n    assert run.step(SEARCH_STEP).output == text_result(run.expected[\"page_id\"]), \"Search returned the wrong page ID.\""
+    },
+    {
+      "id": "read_page_returned_right_text",
+      "label": "read page returned right text",
+      "checks": "For the tool mcp__library__read_page step. read page returned right text",
+      "cost": 1,
+      "code": "@prism.check(step=READ_STEP)\ndef read_page_returned_right_text(run):\n    assert run.step(READ_STEP).output == text_result(run.expected[\"page_text\"]), \"The page text did not match.\""
+    }
+  ],
+  "settings": {
+    "min_gap": 0.8,
+    "missed_weight": 3.0,
+    "budget": null
+  },
+  "summary": {
+    "headline": "2 of 3 tests notice 8 of 8 breaks and tell apart 16 of 28 pairs, confirmed on fresh runs.",
+    "checked_on_fresh_runs": true,
+    "tests_kept": 2,
+    "tests_total": 3,
+    "cost_kept": 2.0,
+    "cost_total": 3.0,
+    "noticed": [
+      8,
+      8
+    ],
+    "told_apart": [
+      16,
+      28
+    ],
+    "confused": 12,
+    "shaky": 0
+  },
+  "pairs": [
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__read_page:empty",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"has expected fact\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page returned nothing. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page returned nothing.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__read_page:error",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"has expected fact\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page raised an error. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page raised an error.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__read_page:input_lost",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"has expected fact\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page lost its input. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page lost its input.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"has expected fact\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__read_page returned an earlier case's output.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library returned nothing. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library returned nothing.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library raised an error. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library raised an error.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library lost its input. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library lost its input.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "healthy",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "notice",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for Healthy and 4 of 4 for tool mcp__library__search_library returned an earlier case's output.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:error",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__read_page raised an error: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:input_lost",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__read_page lost its input: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__read_page returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library returned nothing. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library returned nothing.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library raised an error. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library raised an error.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library lost its input. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library lost its input.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:empty",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned nothing and 4 of 4 for tool mcp__library__search_library returned an earlier case's output.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__read_page:input_lost",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__read_page lost its input: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__read_page returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library returned nothing. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library returned nothing.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library raised an error. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library raised an error.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library lost its input. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library lost its input.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:error",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page raised an error and 4 of 4 for tool mcp__library__search_library returned an earlier case's output.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__read_page:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__read_page returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library returned nothing. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library returned nothing.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library raised an error. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library raised an error.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library lost its input. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library lost its input.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:input_lost",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page lost its input and 4 of 4 for tool mcp__library__search_library returned an earlier case's output.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:empty",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library returned nothing. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library returned nothing.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library raised an error. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library raised an error.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library lost its input. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library lost its input.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__read_page:stale",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confirmed",
+      "why": "\"search found right page\" failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library returned an earlier case's output. It held up on fresh runs: failed 0 of 4 runs for tool mcp__library__read_page returned an earlier case's output and 4 of 4 for tool mcp__library__search_library returned an earlier case's output.",
+      "evidence": {
+        "signal": "search_found_right_page",
+        "select": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        },
+        "fresh": {
+          "a": [
+            0,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 1.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:error",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library returned nothing and 4 of 4 for tool mcp__library__search_library raised an error: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library returned nothing and 4 of 4 for tool mcp__library__search_library lost its input: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:empty",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library returned nothing and 4 of 4 for tool mcp__library__search_library returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:error",
+      "b": "builtin:tool mcp__library__search_library:input_lost",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library raised an error and 4 of 4 for tool mcp__library__search_library lost its input: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:error",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library raised an error and 4 of 4 for tool mcp__library__search_library returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    },
+    {
+      "a": "builtin:tool mcp__library__search_library:input_lost",
+      "b": "builtin:tool mcp__library__search_library:stale",
+      "kind": "tell_apart",
+      "status": "confused",
+      "why": "No test separates these. The closest, \"has expected fact\", failed 4 of 4 runs for tool mcp__library__search_library lost its input and 4 of 4 for tool mcp__library__search_library returned an earlier case's output: a gap of 0.00, and we need 0.80.",
+      "evidence": {
+        "signal": "has_expected_fact",
+        "select": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        },
+        "fresh": {
+          "a": [
+            4,
+            4
+          ],
+          "b": [
+            4,
+            4
+          ],
+          "gap": 0.0
+        }
+      }
+    }
+  ],
+  "tests": [
+    {
+      "id": "has_expected_fact",
+      "decision": "keep",
+      "why": "Without it you lose noticing tool mcp__library__read_page returned nothing, noticing tool mcp__library__read_page raised an error, noticing tool mcp__library__read_page lost its input and noticing tool mcp__library__read_page returned an earlier case's output.",
+      "separates": [
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:stale"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      ],
+      "only_this": [
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:stale"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:empty": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:error": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:input_lost": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:stale": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:empty": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:error": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:input_lost": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:stale": [
+          4,
+          4
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "search_found_right_page",
+      "decision": "keep",
+      "why": "Without it you lose telling tool mcp__library__read_page returned nothing from tool mcp__library__search_library returned nothing, telling tool mcp__library__read_page returned nothing from tool mcp__library__search_library raised an error, telling tool mcp__library__read_page returned nothing from tool mcp__library__search_library lost its input, telling tool mcp__library__read_page returned nothing from tool mcp__library__search_library returned an earlier case's output, telling tool mcp__library__read_page raised an error from tool mcp__library__search_library returned nothing, telling tool mcp__library__read_page raised an error from tool mcp__library__search_library raised an error, telling tool mcp__library__read_page raised an error from tool mcp__library__search_library lost its input, telling tool mcp__library__read_page raised an error from tool mcp__library__search_library returned an earlier case's output, telling tool mcp__library__read_page lost its input from tool mcp__library__search_library returned nothing, telling tool mcp__library__read_page lost its input from tool mcp__library__search_library raised an error, telling tool mcp__library__read_page lost its input from tool mcp__library__search_library lost its input, telling tool mcp__library__read_page lost its input from tool mcp__library__search_library returned an earlier case's output, telling tool mcp__library__read_page returned an earlier case's output from tool mcp__library__search_library returned nothing, telling tool mcp__library__read_page returned an earlier case's output from tool mcp__library__search_library raised an error, telling tool mcp__library__read_page returned an earlier case's output from tool mcp__library__search_library lost its input and telling tool mcp__library__read_page returned an earlier case's output from tool mcp__library__search_library returned an earlier case's output.",
+      "separates": [
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      ],
+      "only_this": [
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:empty",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:error",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:input_lost",
+          "builtin:tool mcp__library__search_library:stale"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "builtin:tool mcp__library__read_page:stale",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      ],
+      "fired": {
+        "healthy": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:empty": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:error": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:input_lost": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:stale": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:empty": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:error": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:input_lost": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:stale": [
+          4,
+          4
+        ]
+      },
+      "false_alarm": false
+    },
+    {
+      "id": "read_page_returned_right_text",
+      "decision": "duplicate",
+      "why": "The kept tests already separate everything this one does.",
+      "separates": [
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__read_page:stale"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:empty"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:error"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:input_lost"
+        ],
+        [
+          "healthy",
+          "builtin:tool mcp__library__search_library:stale"
+        ]
+      ],
+      "only_this": [],
+      "fired": {
+        "healthy": [
+          0,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:empty": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:error": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:input_lost": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__read_page:stale": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:empty": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:error": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:input_lost": [
+          4,
+          4
+        ],
+        "builtin:tool mcp__library__search_library:stale": [
+          4,
+          4
+        ]
+      },
+      "false_alarm": false
+    }
+  ]
+}
