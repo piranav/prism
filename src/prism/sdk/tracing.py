@@ -1,0 +1,152 @@
+"""Record the inputs and outputs of decorated steps in the active run."""
+
+import inspect
+from contextvars import ContextVar
+from copy import deepcopy
+from dataclasses import dataclass, field
+from functools import wraps
+
+from .api import Fault, declare_step
+
+
+@dataclass
+class Step:
+    name: str
+    input: dict = field(default_factory=dict)
+    output: object = None
+    error: str | None = None
+    has_input: bool = False
+
+
+@dataclass(frozen=True)
+class Run:
+    input: str
+    output: object
+    expected: dict
+    trace: tuple[Step, ...]
+    error: str | None = None
+
+    def step(self, name):
+        """Return the first call of a step, or an empty record if it was skipped."""
+        return next((entry for entry in self.trace if entry.name == name), Step(name))
+
+
+@dataclass
+class Recording:
+    fault: Fault | None = None
+    stale_output: object = None
+    trace: list[Step] = field(default_factory=list)
+    applied: bool = False
+    closed: bool = False
+
+
+active = ContextVar("prism_active_run", default=None)
+
+
+def snapshot(value):
+    try:
+        return deepcopy(value)
+    except Exception:
+        # Some application objects, such as clients, cannot be copied.
+        return value
+
+
+def error_text(error):
+    return f"{type(error).__name__}: {error}"
+
+
+def _replace_input(bound, signature):
+    for name, value in bound.arguments.items():
+        if name in ("self", "cls"):
+            continue
+        kind = signature.parameters[name].kind
+        if kind is inspect.Parameter.VAR_POSITIONAL:
+            bound.arguments[name] = tuple(None for _ in value)
+        elif kind is inspect.Parameter.VAR_KEYWORD:
+            bound.arguments[name] = dict.fromkeys(value)
+        else:
+            bound.arguments[name] = None
+
+
+def _prepare(recording, name, signature, args, kwargs):
+    bound = signature.bind(*args, **kwargs)
+    bound.apply_defaults()
+    fault = recording.fault
+    applies = fault is not None and fault.step == name and not recording.applied
+    if applies:
+        recording.applied = True
+        if fault.kind == "input_lost":
+            _replace_input(bound, signature)
+            args, kwargs = bound.args, bound.kwargs
+    inputs = {key: value for key, value in bound.arguments.items() if key not in ("self", "cls")}
+    has_input = any(
+        bool(value) if signature.parameters[key].kind in (
+            inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD
+        ) else value is not None
+        for key, value in inputs.items()
+    )
+    entry = Step(name, snapshot(inputs), has_input=has_input)
+    recording.trace.append(entry)
+    return entry, fault if applies else None, args, kwargs
+
+
+def _call(function, fault, recording, args, kwargs):
+    if fault is None or fault.kind == "input_lost":
+        return function(*args, **kwargs)
+    if fault.kind == "empty":
+        return None
+    if fault.kind == "error":
+        raise RuntimeError("The step failed.")
+    if fault.kind == "stale":
+        return snapshot(recording.stale_output)
+    return fault.function(function, *args, **kwargs)
+
+
+def step(name):
+    """Mark a synchronous or asynchronous Python function for tracing."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Give the step a name.")
+
+    def decorate(function):
+        signature = inspect.signature(function)
+        declare_step(name)
+
+        if inspect.iscoroutinefunction(function):
+            @wraps(function)
+            async def async_step(*args, **kwargs):
+                recording = active.get()
+                if recording is None or recording.closed:
+                    return await function(*args, **kwargs)
+                entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
+                try:
+                    output = _call(function, fault, recording, args, kwargs)
+                    if inspect.isawaitable(output):
+                        output = await output
+                except Exception as error:
+                    entry.error = error_text(error)
+                    raise
+                entry.output = snapshot(output)
+                return output
+
+            return async_step
+
+        @wraps(function)
+        def sync_step(*args, **kwargs):
+            recording = active.get()
+            if recording is None or recording.closed:
+                return function(*args, **kwargs)
+            entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
+            try:
+                output = _call(function, fault, recording, args, kwargs)
+                if fault is not None and fault.kind == "custom" and inspect.isawaitable(output):
+                    if inspect.iscoroutine(output):
+                        output.close()
+                    raise TypeError("Use a synchronous custom fault for a synchronous step.")
+            except Exception as error:
+                entry.error = error_text(error)
+                raise
+            entry.output = snapshot(output)
+            return output
+
+        return sync_step
+    return decorate
