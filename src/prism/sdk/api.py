@@ -62,6 +62,7 @@ class Experiment:
     faults: list[Fault] = field(default_factory=list)
     have: list[str] = field(default_factory=list)
     steps: list[str] = field(default_factory=list)
+    settings: dict = field(default_factory=dict)
 
     def validate(self):
         if self.agent is None or not self.cases or not self.have:

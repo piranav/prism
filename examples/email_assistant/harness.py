@@ -21,6 +21,8 @@ EMAIL_NUMBERS = (4, 15)
 MAX_AGENT_MODEL_CALLS = 12
 MAX_GRADER_MODEL_CALLS = 1
 DEFAULT_REPEATS = 2
+EFFORTS = ("none", "low")
+DEFAULT_EFFORT = "none"
 
 
 class AgentModelBudget(BaseCallbackHandler):
@@ -37,12 +39,12 @@ class AgentModelBudget(BaseCallbackHandler):
             self.calls += 1
 
 
-def load_model(model, **settings):
+def load_model(model, *, effort, **settings):
     from langchain_openai import ChatOpenAI
 
     if not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY in the environment before running the email assistant.")
-    return ChatOpenAI(model=model, reasoning_effort="none", max_retries=0, **settings)
+    return ChatOpenAI(model=model, reasoning_effort=effort, use_responses_api=True, max_retries=0, **settings)
 
 
 def load_source(name, path):
@@ -52,7 +54,7 @@ def load_source(name, path):
     return module
 
 
-def load_upstream(model_factory, budget):
+def load_upstream(model_factory, budget, effort):
     if not (UPSTREAM / "tests" / "test_response.py").is_file():
         raise ValueError("Run examples/email_assistant/setup.sh to check out the upstream project.")
 
@@ -60,9 +62,9 @@ def load_upstream(model_factory, budget):
 
     def init_chat_model(name, **kwargs):
         if name == "openai:gpt-4.1":
-            return model_factory(MODEL, name=next(agent_models), callbacks=[budget])
+            return model_factory(MODEL, effort=effort, name=next(agent_models), callbacks=[budget])
         if name == "openai:gpt-4o":
-            return model_factory(MODEL, name="email grader")
+            return model_factory(MODEL, effort=effort, name="email grader")
         raise ValueError(f"Unexpected upstream model {name}. Check the upstream revision.")
 
     for variable in ("LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"):
@@ -125,9 +127,12 @@ def require_tool_result(run, name, prefix):
                for call in calls), f"{name} did not return its normal result."
 
 
-def register(*, source="recorded", model_factory=load_model):
+def register(*, effort=DEFAULT_EFFORT, source="recorded", model_factory=load_model):
+    if effort not in EFFORTS:
+        raise ValueError("Use none or low for the email assistant's reasoning effort.")
+    current().settings["email_effort"] = effort
     budget = AgentModelBudget()
-    graph, tests = load_upstream(model_factory, budget)
+    graph, tests = load_upstream(model_factory, budget, effort)
     indexes = {tests.email_names[number - 1]: number - 1 for number in EMAIL_NUMBERS}
 
     def email_input(name):

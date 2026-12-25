@@ -384,11 +384,11 @@ def placeholder(original, *args, **kwargs):
     assert (out / "report.json").is_file()
 
 
-@pytest.mark.parametrize(("error", "message"), [
-    ("AssertionError('wrong facts')", "Healthy run 1 failed check_answer."),
-    ("ValueError('bad test')", "Bug in test check_answer. ValueError: bad test"),
+@pytest.mark.parametrize(("error", "evidence"), [
+    ("AssertionError('wrong facts')", "AssertionError: wrong facts"),
+    ("ValueError('bad test')", "ValueError: bad test"),
 ])
-def test_stops_when_a_healthy_test_fails_or_is_broken(tmp_path, capsys, error, message):
+def test_stops_when_a_healthy_test_fails_or_is_broken(tmp_path, capsys, error, evidence):
     source = tmp_path / "checks.py"
     calls = tmp_path / "calls"
     source.write_text(
@@ -413,10 +413,10 @@ def check_answer(run):
     out = tmp_path / "out"
     assert main(["run", str(source), "--yes", "--out", str(out)]) == 1
     captured = capsys.readouterr()
-    assert message in captured.err
-    if error.startswith("AssertionError"):
-        assert "Output: a real reply" in captured.err
-    assert calls.read_text().splitlines() == ["call"]
+    assert "Test 'check_answer' failed 2/2 healthy runs" in captured.err
+    assert evidence in captured.err
+    assert "Output: a real reply" in captured.err
+    assert calls.read_text().splitlines() == ["call"] * 4
     assert (out / "checkpoint.jsonl").is_file()
     assert not (out / "runs.json").exists()
 
@@ -696,3 +696,79 @@ def answered(run):
     assert len(untouched) == 6
     assert all(row["input"] == "rooms" and row["condition"] != "healthy" for row in untouched)
     assert all(not row["fired"]["answered"] for row in untouched)
+
+
+@pytest.mark.parametrize(("signal_decorator", "healthy_repeats", "bad_replies"), [
+    ("prism.test", 2, 1),
+    ('prism.check(step="lookup")', 2, 1),
+    ("prism.test", 5, 2),
+])
+def test_healthy_flakiness_by_phase_and_resume(tmp_path, capsys, signal_decorator, healthy_repeats, bad_replies):
+    calls = tmp_path / "calls"
+    source = tmp_path / "checks.py"
+    source.write_text(f'''
+from pathlib import Path
+import prism
+
+@prism.step("lookup")
+def lookup(question):
+    return question
+
+def answer(question):
+    calls = Path({str(calls)!r})
+    count = len(calls.read_text().splitlines()) if calls.exists() else 0
+    with calls.open("a") as log:
+        log.write(question + "\\n")
+    reply = lookup(question)
+    return "An incorrect example" if count < {bad_replies} else reply
+
+prism.agent(answer, source="simulated")
+prism.case("hours?")
+prism.case("rooms?")
+
+@prism.test
+def finished(run):
+    assert run.output
+
+@{signal_decorator}
+def correct_reply(run):
+    assert run.output == run.input, "Reply did not match the question"
+''', encoding="utf-8")
+    out = tmp_path / "out"
+    command = ["run", str(source), "--yes", "--repeats", "1", "--out", str(out)]
+    healthy_total = 4 * healthy_repeats
+    ceiling = healthy_total + 16
+    assert main([*command, "--healthy-repeats", str(healthy_repeats), "--max-runs", str(ceiling - 1)]) == 1
+    assert f"The plan needs {ceiling} agent runs" in capsys.readouterr().err
+    assert not calls.exists()
+
+    command += ["--healthy-repeats", str(healthy_repeats), "--max-runs", str(ceiling)]
+    blocked = signal_decorator == "prism.test" and healthy_repeats == 2
+    assert main(command) == int(blocked)
+    captured = capsys.readouterr()
+    if blocked:
+        assert "Test 'correct_reply' failed 1/4 healthy runs in the select phase (25.0%)" in captured.err
+        assert "'hours?' (1/2 failed)" in captured.err
+        assert "Example on 'hours?'" in captured.err
+        assert "Output: An incorrect example" in captured.err
+        assert "Breaks can't be judged reliably against a flaky test" in captured.err
+        assert "fresh phase" not in captured.err
+        assert len(calls.read_text().splitlines()) == healthy_total
+        checkpoint = (out / "checkpoint.jsonl").read_text().splitlines()
+        saved_rows = [json.loads(line)["row"] for line in checkpoint if '"row":' in line]
+        assert len(saved_rows) == healthy_total
+        assert {row["condition"] for row in saved_rows} == {"healthy"}
+        assert main([*command, "--resume", "--allow-flaky"]) == 0
+        assert "Continuing because --allow-flaky was set." in capsys.readouterr().out
+    elif healthy_repeats == 2:
+        assert "Warning. Check 'correct_reply' failed 1/4 healthy runs in the select phase (25.0%)" in captured.out
+    else:
+        assert "failed 2/10 healthy runs" not in captured.out + captured.err
+
+    results = json.loads((out / "runs.json").read_text())["runs"]
+    healthy = [entry for entry in results if entry["condition"] == "healthy"]
+    assert len(healthy) == healthy_total
+    assert len(results) == ceiling
+    assert len(calls.read_text().splitlines()) == ceiling
+    if blocked:
+        assert healthy == saved_rows
