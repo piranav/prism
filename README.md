@@ -60,7 +60,7 @@ Already using an agent SDK? Prism finds the steps for you.
 
 | SDK | What Prism can break | Tried with a real model |
 |---|---|---|
-| [OpenAI Agents SDK](agents/openai_sdk_demo) | Model turns, handoffs (not tools yet) | Not yet |
+| [OpenAI Agents SDK](agents/openai_sdk_demo) | Model turns, tools, handoffs | Not yet |
 | [LangChain and LangGraph](agents/langchain_demo) | Models, tools, graph nodes | Not yet |
 | [Claude Agent SDK](agents/claude_sdk_demo) | Your Python tools | Yes |
 | [Any Python function](examples/quickstart) | Anything marked with `@prism.step` | Not yet |
