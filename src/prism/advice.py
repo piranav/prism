@@ -44,19 +44,37 @@ def _example(data, a, b, have):
             "same_tests": same_tests, "same_output": same_output}
 
 
-def _issues(mixups, conditions):
+def _inside(contains):
+    """The steps found at any depth inside each step."""
+    inner = {}
+    for outer, step in contains:
+        inner.setdefault(outer, set()).add(step)
+    found = {}
+    for outer in inner:
+        seen, waiting = set(), [outer]
+        while waiting:
+            new = inner.get(waiting.pop(), set()) - seen
+            seen |= new
+            waiting.extend(new)
+        found[outer] = seen
+    return found
+
+
+def _issues(mixups, conditions, contains=()):
     """Group mix-ups into what a person would call one issue: two places to look.
 
     Ten ways for the planner to break and ten for the writer are not a hundred
     issues. They are one: you can't tell a planner problem from a writer problem.
     Two failures in the SAME step already point at one place, so they are kept
-    apart in same_step instead of being counted.
+    apart in same_step instead of being counted. A step and the steps that run
+    inside it are one place too: looking at the outer one leads to the inner one.
     """
+    inside = _inside(contains)
     place = {c["id"]: c.get("component") or c["id"] for c in conditions}
     groups, same_step = {}, []
     for i, m in enumerate(mixups):
         a, b = place[m["a"]], place[m["b"]]
-        if a == b:
+        if a == b or b in inside.get(a, ()) or a in inside.get(b, ()):
             same_step.append(i)
             continue
         groups.setdefault((m["kind"], frozenset((a, b))), []).append(i)
@@ -129,7 +147,7 @@ def advise(data, have, min_gap=0.8, missed_weight=3.0):
     mixups.sort(key=lambda m: (m["kind"] != "unnoticed", not (m["example"] or {}).get("same_output"),
                                not (m["example"] or {}).get("same_tests"), m["fix"] is None))
 
-    issues, same_step = _issues(mixups, data["conditions"])
+    issues, same_step = _issues(mixups, data["conditions"], data["system"].get("contains", ()))
     apart = [p for p, (a, _) in enumerate(pairs) if a != 0]
     return {
         "version": 1, "source": data["source"], "system": data["system"],

@@ -316,6 +316,43 @@ describe('Issues screen (advice.json)', () => {
     expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
   });
 
+  it('never says Copied when clipboard copy fails, and instead shows the code selected for manual copy', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard permission denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const groupedAdvice = makeGroupedPartlySolvedAdvice();
+    render(
+      <App
+        initialBundle={{
+          ...defaultBundle,
+          advice: groupedAdvice,
+          report: null,
+          runs: null,
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add check' }));
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+
+    // Must NOT lie and say "Copied"
+    expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+
+    // Shows the code in a focused, fully selected read-only textarea
+    const textarea = screen.getByRole('textbox', {
+      name: /Code for Check one/i,
+    }) as HTMLTextAreaElement;
+    expect(textarea).toHaveValue('def check_one(trace):\n    return True');
+    expect(document.activeElement).toBe(textarea);
+    expect(textarea.selectionStart).toBe(0);
+    expect(textarea.selectionEnd).toBe('def check_one(trace):\n    return True'.length);
+  });
+
   it('opens on Missed tab when there are only unnoticed issues', () => {
     const missedAdvice: AdviceData = {
       ...resultsAdvice,
