@@ -71,13 +71,14 @@ def write_results(directory, runs, advice, report):
 
 def run_command(args):
     path = args.configuration.resolve()
+    healthy_repeats = args.repeats if args.healthy_repeats is None else args.healthy_repeats
     sys.path.insert(0, str(path.parent))
     try:
         experiment = load_experiment(path)
-        settings = configuration(experiment, path, args.repeats, args.max_runs, args.max_steps, args.timeout)
+        settings = configuration(experiment, path, args.repeats, healthy_repeats, args.max_runs, args.max_steps, args.timeout)
         print(f"Source: {experiment.source}.")
-        healthy = healthy_count(experiment, args.repeats)
-        ceiling = planned_ceiling(experiment, args.repeats)
+        healthy = healthy_count(experiment, healthy_repeats)
+        ceiling = planned_ceiling(experiment, args.repeats, healthy_repeats)
         checkpoint = args.out / "checkpoint.jsonl"
         confirmed = not args.resume and not checkpoint.exists()
         if confirmed:
@@ -95,7 +96,10 @@ def run_command(args):
                 journal.reset(settings)
             keep_substitutes_until_exit()
             execute = SupervisedRuns(path, args.max_steps, args.timeout)
-            data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal, execute=execute))
+            data = asyncio.run(run_experiment(
+                experiment, args.repeats, args.max_runs, journal,
+                healthy_repeats=healthy_repeats, allow_flaky=args.allow_flaky, execute=execute,
+            ))
             advice = advise(data, experiment.have)
             report = build(data)
             write_results(args.out, data, advice, report)
@@ -125,6 +129,10 @@ def main(argv=None):
     run.add_argument("--timeout", type=positive_seconds, default=DEFAULT_TIMEOUT,
                      help=f"maximum seconds per agent run (default: {DEFAULT_TIMEOUT})")
     run.add_argument("--repeats", type=positive_int, default=2, help="runs per case, phase, and condition (default: 2)")
+    run.add_argument("--healthy-repeats", type=positive_int,
+                     help="healthy runs per case and phase (default: same as --repeats)")
+    run.add_argument("--allow-flaky", action="store_true",
+                     help="continue if an existing test fails in more than 20%% of healthy runs in a phase")
     run.add_argument("--out", type=Path, default=Path(".prism"), help="output directory (default: .prism)")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--resume", action="store_true", help="continue a checkpoint with the original settings")

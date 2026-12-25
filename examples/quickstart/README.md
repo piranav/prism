@@ -27,9 +27,11 @@ To try your own agent, mark its synchronous or asynchronous functions with
 register existing tests with `@prism.test`. Use `@prism.check(step="step name")`
 for extra checks you might add. Tests receive `run.input`, `run.output`,
 `run.expected`, and recorded steps such as `run.step("lookup").output`.
-Any exception in a healthy test stops the experiment. Under a fault, an
-exception counts as a failed test, and the recorded evidence shows its type
-and message.
+An exception counts as a failed test, and the recorded evidence shows its type
+and message. Prism stops before injecting faults if an existing test fails
+more than 20% of healthy runs in either phase. The stop message shows the
+counts, affected questions, and an example. Checks you might add only trigger
+warnings. Use `--resume --allow-flaky` to keep the saved runs and continue.
 
 For a step with real side effects, supply a safe test value.
 
@@ -57,6 +59,8 @@ repeated calls. `--timeout` gives the agent 120 seconds by default before
 scoring begins. Exceeding either limit ends the run and records a crash.
 The crash is shown as a failure for each test that could not run.
 `--repeats` controls the repetitions per case in each phase.
+`--healthy-repeats` sets the repetitions for healthy runs separately and
+defaults to `--repeats`. Both count toward `--max-runs`.
 
 Prism saves each finished run in `.prism/checkpoint.jsonl`. After a stop, add
 `--resume` to the original command and keep the same cases, tests, faults,

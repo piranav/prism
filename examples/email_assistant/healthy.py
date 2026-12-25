@@ -1,16 +1,20 @@
-"""Run the two upstream emails twice each with no injected faults."""
+"""Run the two upstream emails with no injected faults."""
 
+import argparse
 import asyncio
 import sys
+from collections import Counter
 
-from harness import print_full_budget, register
+from harness import DEFAULT_EFFORT, DEFAULT_REPEATS, EFFORTS, print_full_budget, register
 from prism.sdk.api import registration
+from prism.sdk.cli import positive_int
 from prism.sdk.runner import capture, score
 from prism.sdk.tracing import keep_substitutes_until_exit
 
 
-async def run_healthy(experiment):
-    cases = experiment.cases * 2
+async def run_healthy(experiment, runs):
+    cases = experiment.cases * runs
+    failures = {case.input: Counter() for case in experiment.cases}
     passed = 0
     print(f"Running {len(cases)} healthy {experiment.source} email assistant runs.")
     for number, case in enumerate(cases, 1):
@@ -25,19 +29,28 @@ async def run_healthy(experiment):
                 if message.type == "tool":
                     print(f"  {message.content}")
         for name, failed in fired.items():
+            failures[case.input][name] += failed
             print(f"  FAIL {name}. {evidence[name]}" if failed else f"  PASS {name}")
     print(f"{passed}/{len(cases)} healthy {experiment.source} runs passed all tests and checks.")
+    print(f"\n{'Email':<15} {'Test':<32} Times failed")
+    for email, counts in failures.items():
+        for name, count in counts.items():
+            print(f"{email:<15} {name:<32} {count}/{runs}")
     return 0 if passed == len(cases) else 1
 
 
-def main(*, configure=register):
+def main(argv=None, *, configure=register):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=positive_int, default=DEFAULT_REPEATS, help="runs per email (default: 2)")
+    parser.add_argument("--effort", choices=EFFORTS, default=DEFAULT_EFFORT, help="reasoning effort (default: none)")
+    args = parser.parse_args(argv)
     try:
         with registration() as experiment:
-            configure()
+            configure(effort=args.effort)
             print_full_budget()
         experiment.validate()
         keep_substitutes_until_exit()
-        return asyncio.run(run_healthy(experiment))
+        return asyncio.run(run_healthy(experiment, args.runs))
     except (ImportError, ValueError) as error:
         print(f"Run stopped: {error}", file=sys.stderr)
         return 1

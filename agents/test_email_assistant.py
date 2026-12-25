@@ -81,28 +81,33 @@ class FakeModel(BaseChatModel):
             message = AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"tool-{num}"}])
         return ChatResult(generations=[ChatGeneration(message=message)])
 
-def fake_factory(model, **settings):
+def fake_factory(model, *, effort, **settings):
     assert model == "gpt-6-luna"
+    assert effort == os.environ.get("EXPECTED_EFFORT", "none")
     return FakeModel(**settings)
 
-def configure():
-    register(source="simulated", model_factory=fake_factory)
+def configure(*, effort):
+    register(effort=effort, source="simulated", model_factory=fake_factory)
 ''', encoding="utf-8")
     config = tmp_path / "prism_checks.py"
-    config.write_text("from offline_email import configure\nconfigure()\n", encoding="utf-8")
+    config.write_text(
+        "import harness, runpy\nfrom offline_email import configure\nharness.register = configure\n"
+        f"runpy.run_path({str(EXAMPLE / 'prism_checks.py')!r})\n", encoding="utf-8",
+    )
     environment = {key: value for key, value in os.environ.items()
                    if key not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LANGSMITH_API_KEY", "LANGCHAIN_API_KEY")}
-    environment.update(LANGSMITH_TRACING="true", LANGCHAIN_TRACING_V2="true")
+    environment.update(LANGSMITH_TRACING="true", LANGCHAIN_TRACING_V2="true", PRISM_EMAIL_EFFORT="none")
     paths = [str(ROOT / "src"), str(EXAMPLE), str(tmp_path)]
     bootstrap = "import sys; sys.path[:0] = sys.argv[1:4]; "
     healthy = subprocess.run([
         sys.executable, "-I", "-c",
-        bootstrap + "from offline_email import configure; import healthy; raise SystemExit(healthy.main(configure=configure))",
+        bootstrap + "from offline_email import configure; import healthy; raise SystemExit(healthy.main(sys.argv[4:], configure=configure))",
         *paths,
     ], cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=30)
     assert healthy.returncode == 0, healthy.stdout + healthy.stderr
     assert "4/4 healthy simulated runs passed all tests and checks." in healthy.stdout
     assert "360 agent runs and 4680 model calls" in healthy.stdout
+    assert sum(line.endswith("0/2") for line in healthy.stdout.splitlines()) == 10
     for case in ("email_input_4", "email_input_15"):
         assert sum(line.startswith("Run ") and line.endswith(case)
                    for line in healthy.stdout.splitlines()) == 2
@@ -110,6 +115,15 @@ def configure():
     assert len(grades) == 4
     assert sum("45-minute" in grade["criteria"] and "Tax planning" in grade["transcript"] for grade in grades) == 2
     assert sum("60-minute" in grade["criteria"] and "Joint presentation" in grade["transcript"] for grade in grades) == 2
+
+    low = subprocess.run([
+        sys.executable, "-I", "-c",
+        bootstrap + "from offline_email import configure; import healthy; raise SystemExit(healthy.main(sys.argv[4:], configure=configure))",
+        *paths, "--runs", "3", "--effort", "low",
+    ], cwd=tmp_path, env={**environment, "EXPECTED_EFFORT": "low"}, capture_output=True, text=True, timeout=30)
+    assert low.returncode == 0, low.stdout + low.stderr
+    assert "6/6 healthy simulated runs passed all tests and checks." in low.stdout
+    assert sum(line.endswith("0/3") for line in low.stdout.splitlines()) == 10
 
     full = subprocess.run([
         sys.executable, "-I", "-c", bootstrap + "from prism.sdk.cli import main; raise SystemExit(main(sys.argv[4:]))",
@@ -129,3 +143,14 @@ def configure():
     ):
         missing = [row for row in data["runs"] if row["condition"] == f"builtin:tool {tool}:empty"]
         assert len(missing) == 4 and all(row["fired"][signal] for row in missing)
+
+    checkpoint = (tmp_path / ".prism" / "checkpoint.jsonl").read_text().splitlines()
+    assert json.loads(checkpoint[0])["settings"]["experiment_settings"]["email_effort"] == "none"
+    mismatch = subprocess.run([
+        sys.executable, "-I", "-c", bootstrap + "from prism.sdk.cli import main; raise SystemExit(main(sys.argv[4:]))",
+        *paths, "run", str(config), "--yes", "--repeats", "1", "--max-runs", "180", "--resume",
+    ], cwd=tmp_path, env={**environment, "PRISM_EMAIL_EFFORT": "low", "EXPECTED_EFFORT": "low"},
+        capture_output=True, text=True, timeout=30)
+    assert mismatch.returncode == 1
+    assert "checkpoint settings changed" in mismatch.stderr
+    assert (tmp_path / ".prism" / "checkpoint.jsonl").read_text().splitlines() == checkpoint

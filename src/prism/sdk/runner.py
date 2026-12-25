@@ -65,7 +65,7 @@ async def capture(function, case, fault=None, stale_output=None, *, declared=(),
                recording.fault_applied)
 
 
-async def score(run, signals, *, healthy_number=None):
+async def score(run, signals):
     fired, evidence = {}, {}
     for signal in signals:
         try:
@@ -74,13 +74,6 @@ async def score(run, signals, *, healthy_number=None):
                 await result
         except Exception as error:
             evidence[signal.id] = error_text(error)
-            if healthy_number is not None:
-                description = (f"Healthy run {healthy_number} failed {signal.id}." if isinstance(error, AssertionError)
-                               else f"Bug in test {signal.id}.")
-                raise RunStopped(
-                    f"{description} {evidence[signal.id]}\n"
-                    f"Input: {render(run.input)}\nOutput: {render(run.output)}"
-                ) from error
         fired[signal.id] = signal.id in evidence
     return fired, evidence
 
@@ -127,12 +120,9 @@ async def evaluate_job(experiment, job, condition, fault=None, stale_output=None
                         announce=announce, step_started=step_started, on_fault_applied=on_fault_applied)
     if agent_finished is not None:
         agent_finished()
-    try:
-        if healthy_number is not None and run.error is not None:
-            raise RunStopped(healthy_crash(run, healthy_number))
-        fired, evidence = await score(run, experiment.signals, healthy_number=healthy_number)
-    except RunStopped as error:
-        return {"row": row(job, condition, run, {}, {}), "stop": str(error)}
+    if healthy_number is not None and run.error is not None:
+        return {"row": row(job, condition, run, {}, {}), "stop": healthy_crash(run, healthy_number)}
+    fired, evidence = await score(run, experiment.signals)
     record = {"row": row(job, condition, run, fired, evidence)}
     if healthy_number is not None:
         record.update(baseline=baseline_from(run), links=run.links,
@@ -140,44 +130,55 @@ async def evaluate_job(experiment, job, condition, fault=None, stale_output=None
     return record
 
 
-def stale_values(jobs, baselines, step):
+def baselines_by_case(jobs, baselines):
+    """Combine observations for each case and phase, including extra healthy runs."""
+    grouped = defaultdict(dict)
+    for job, baseline in zip(jobs, baselines, strict=True):
+        observed = grouped[job.phase, id(job.case)]
+        for step, detail in baseline.items():
+            summary = observed.setdefault(step, {"empty": True, "has_input": False, "outputs": []})
+            summary["empty"] = summary["empty"] and detail["empty"]
+            summary["has_input"] = summary["has_input"] or detail["has_input"]
+            summary["outputs"].extend(detail["outputs"])
+    return grouped
+
+
+def stale_value(job, current, history, step):
     """Find an earlier healthy output for a different case in the same phase."""
-    values = {}
-    history = list(zip(jobs, baselines, strict=True))
-    for index, (job, baseline) in enumerate(history):
-        current = baseline.get(step, {}).get("outputs", [])
-        if not current:
+    if not current:
+        return None
+    for other, candidate in reversed(history):
+        if other.phase != job.phase or other.case.input == job.case.input:
             continue
-        for other, candidate in reversed(history):
-            if other.phase != job.phase or other.case.input == job.case.input:
-                continue
-            earlier = candidate.get(step, {}).get("outputs", [])
-            stale = next((output for output in earlier if any(output != observed for observed in current)), None)
-            if stale is not None:
-                values[index] = decode(stale)
-                break
-    return values
+        for output in candidate.get(step, {}).get("outputs", []):
+            if output not in current:
+                return decode(output)
+    return None
 
 
-def plan_faults(components, experiment, jobs, baselines, excluded):
+def plan_faults(components, experiment, jobs, healthy_jobs, baselines, excluded):
+    history = list(zip(healthy_jobs, baselines, strict=True))
+    grouped = baselines_by_case(healthy_jobs, baselines)
     faults = [
         Fault(f"builtin:{name}:{kind}", name, f"{name} {description}", fix.format(step=name), kind)
         for name in components if name not in excluded for kind, description, fix in BUILT_INS
     ] + [fault for fault in experiment.faults if fault.step not in excluded]
     planned, skipped = [], []
     for fault in faults:
-        stale = stale_values(jobs, baselines, fault.step) if fault.kind == "stale" else {}
-        eligible = set()
-        for index, baseline in enumerate(baselines):
-            step_run = baseline.get(fault.step)
+        stale, eligible = {}, set()
+        for index, job in enumerate(jobs):
+            step_run = grouped[job.phase, id(job.case)].get(fault.step)
             if step_run is None:
                 continue
             if fault.kind == "empty" and step_run["empty"]:
                 continue
             if fault.kind == "input_lost" and not step_run["has_input"]:
                 continue
-            if fault.kind == "stale" and index not in stale:
-                continue
+            if fault.kind == "stale":
+                value = stale_value(job, step_run["outputs"], history, fault.step)
+                if value is None:
+                    continue
+                stale[index] = value
             eligible.add(index)
         if eligible:
             planned.append((fault, eligible, stale))
@@ -247,27 +248,70 @@ def fault_boundaries(nesting, whole_step):
     return list(contains), excluded
 
 
+def check_healthy(rows, signals, *, allow_flaky, announce):
+    blockers = []
+    for phase in PHASES:
+        phase_rows = [entry for entry in rows if entry["phase"] == phase]
+        for signal in signals:
+            failed = [entry for entry in phase_rows if entry["fired"][signal.id]]
+            if len(failed) * 5 <= len(phase_rows):
+                continue
+            questions = {entry["input"] for entry in failed}
+            counts = [
+                f"{question!r} ({sum(entry['input'] == question for entry in failed)}/"
+                f"{sum(entry['input'] == question for entry in phase_rows)} failed)"
+                for question in sorted(questions)
+            ]
+            example = failed[0]
+            kind = "Check" if signal.step is not None else "Test"
+            message = (
+                f"{kind} {signal.id!r} failed {len(failed)}/{len(phase_rows)} healthy runs "
+                f"in the {phase} phase ({len(failed) / len(phase_rows):.1%}).\n"
+                f"Questions with failures included {', '.join(counts)}.\n"
+                f"Example on {example['input']!r}\n"
+                f"  Failure: {example['evidence'][signal.id]}\n"
+                f"  Output: {example['output']}"
+            )
+            if signal.step is not None:
+                announce(f"Warning. {message}")
+            else:
+                blockers.append(message)
+    if blockers:
+        message = "\n".join([*blockers, "Breaks can't be judged reliably against a flaky test."])
+        if not allow_flaky:
+            raise RunStopped(f"{message} Use --resume --allow-flaky to continue with the saved healthy runs.")
+        announce(f"Warning. {message} Continuing because --allow-flaky was set.")
+
+
 def healthy_count(experiment, repeats):
     return len(PHASES) * repeats * len(experiment.cases)
 
 
-def planned_ceiling(experiment, repeats):
+def planned_ceiling(experiment, repeats, healthy_repeats=None):
     if not experiment.steps:
         return None
     whole_step = whole_agent_step(experiment)
     steps = sum(name != whole_step for name in experiment.steps)
     faults = sum(fault.step != whole_step for fault in experiment.faults)
-    return healthy_count(experiment, repeats) * (1 + len(BUILT_INS) * steps + faults)
+    healthy = healthy_count(experiment, repeats if healthy_repeats is None else healthy_repeats)
+    return healthy + healthy_count(experiment, repeats) * (len(BUILT_INS) * steps + faults)
 
 
-async def run_experiment(experiment, repeats, limit, journal, *, execute=evaluate_job, announce=print):
-    experiment.validate()
-    jobs = [
+def schedule(experiment, repeats):
+    return [
         Job(phase, repeat_index * len(experiment.cases) + case_index, case)
         for phase in PHASES
         for repeat_index in range(repeats)
         for case_index, case in enumerate(experiment.cases)
     ]
+
+
+async def run_experiment(experiment, repeats, limit, journal, *, healthy_repeats=None,
+                         allow_flaky=False, execute=evaluate_job, announce=print):
+    experiment.validate()
+    healthy_repeats = repeats if healthy_repeats is None else healthy_repeats
+    healthy_jobs = schedule(experiment, healthy_repeats)
+    jobs = schedule(experiment, repeats)
     rows, baselines, links, nesting = [], [], [], []
     saved = tuple(journal.finished)
 
@@ -283,7 +327,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, execute=evaluat
         rows.append(entry)
         return record
 
-    for number, job in enumerate(jobs, start=1):
+    for number, job in enumerate(healthy_jobs, start=1):
         previous = saved_row(job, "healthy")
         if previous is not None:
             baselines.append(previous["baseline"])
@@ -300,19 +344,21 @@ async def run_experiment(experiment, repeats, limit, journal, *, execute=evaluat
         nesting.append(record["nesting"])
         rows.append(record["row"])
 
+    check_healthy(rows, experiment.signals, allow_flaky=allow_flaky, announce=announce)
+
     components = list(dict.fromkeys(step for baseline in baselines for step in baseline))
     contains, excluded = fault_boundaries(nesting, whole_agent_step(experiment))
     for name, reason in excluded.items():
         announce(f"Skipped faults for {name!r} because {reason}.")
     planned, skipped = plan_faults(
-        dict.fromkeys([*experiment.steps, *components]), experiment, jobs, baselines, excluded,
+        dict.fromkeys([*experiment.steps, *components]), experiment, jobs, healthy_jobs, baselines, excluded,
     )
     for message in skipped:
         announce(message)
     if not planned:
         raise RunStopped(f"No faults fit any step in the {len(baselines)} healthy runs.")
-    total = (1 + len(planned)) * len(jobs)
-    ceiling = planned_ceiling(experiment, repeats)
+    total = len(healthy_jobs) + len(planned) * len(jobs)
+    ceiling = planned_ceiling(experiment, repeats, healthy_repeats)
     if ceiling is not None and total > ceiling:
         raise RunStopped(f"Observed extra steps. The run needs {total} agent calls, above the approved {ceiling}.")
     if len(saved) > total:
@@ -323,7 +369,7 @@ async def run_experiment(experiment, repeats, limit, journal, *, execute=evaluat
 
     for fault, eligible, stale in planned:
         if len(eligible) != len(jobs):
-            announce(f"{fault.cause}. Applicable to {len(eligible)}/{len(jobs)} matched healthy runs.")
+            announce(f"{fault.cause}. Applicable to {len(eligible)}/{len(jobs)} planned runs based on healthy observations.")
         for index, job in enumerate(jobs):
             if saved_row(job, fault.id) is not None:
                 continue
