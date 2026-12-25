@@ -1,10 +1,10 @@
-from prism import sdk
+import prism
 
 
 CATALOG = {"hours": "9 a.m.", "rooms": "4 study rooms"}
 
 
-@sdk.step("lookup")
+@prism.step("lookup")
 def lookup(topic):
     return CATALOG.get(topic)
 

@@ -2,11 +2,11 @@
 
 import inspect
 import json
-from copy import deepcopy
 from dataclasses import dataclass, replace
 
 from .api import Case, Fault
-from .tracing import Recording, Run, active, error_text, snapshot
+from .journal import decode, encode
+from .tracing import Recording, Run, active, begin, end, error_text, snapshot
 
 
 PHASES = ("select", "fresh")
@@ -39,9 +39,10 @@ def render(value):
         return repr(value)
 
 
-async def capture(function, case, fault=None, stale_output=None):
-    recording = Recording(fault, stale_output)
+async def capture(function, case, fault=None, stale_output=None, *, declared=(), announce=print):
+    recording = Recording(fault, stale_output, declared=set(declared))
     token = active.set(recording)
+    begin(recording)
     error = None
     try:
         output = function(case.input)
@@ -50,8 +51,11 @@ async def capture(function, case, fault=None, stale_output=None):
     except Exception as exc:
         error = output = error_text(exc)
     finally:
-        recording.closed = True
+        end(recording)
         active.reset(token)
+    for name in sorted(recording.untraced):
+        announce(f"Step {name!r} ran without Prism's recording context. Submit it to the thread with "
+                 "contextvars.copy_context().run to record it.")
     trace = tuple(replace(entry) for entry in recording.trace)
     return Run(case.input, snapshot(output), snapshot(case.expected), trace, error)
 
@@ -63,15 +67,15 @@ async def score(run, signals, *, healthy_number=None):
             result = signal.function(run)
             if inspect.isawaitable(result):
                 await result
-        except AssertionError as error:
-            evidence[signal.id] = str(error) or "The test assertion failed."
+        except Exception as error:
+            evidence[signal.id] = error_text(error)
             if healthy_number is not None:
+                description = (f"Healthy run {healthy_number} failed {signal.id}." if isinstance(error, AssertionError)
+                               else f"Bug in test {signal.id}.")
                 raise RunStopped(
-                    f"Healthy run {healthy_number} failed {signal.id}. {evidence[signal.id]}\n"
+                    f"{description} {evidence[signal.id]}\n"
                     f"Input: {render(run.input)}\nOutput: {render(run.output)}"
                 ) from error
-        except Exception as error:
-            raise RunStopped(f"Bug in test {signal.id}. {error_text(error)}") from error
         fired[signal.id] = signal.id in evidence
     return fired, evidence
 
@@ -98,24 +102,20 @@ def stale_values(jobs, baselines, step):
     values = {}
     history = list(zip(jobs, baselines, strict=True))
     for index, (job, baseline) in enumerate(history):
-        current = baseline.step(step)
-        if current.error or current.output is None:
+        current = baseline.get(step, {})
+        if "stale" not in current:
             continue
         for other, candidate in reversed(history):
             if other.phase != job.phase or other.case.input == job.case.input:
                 continue
-            earlier = candidate.step(step)
-            if not earlier.error and earlier.output is not None and render(earlier.output) != render(current.output):
-                try:
-                    values[index] = deepcopy(earlier.output)
-                except Exception:
-                    continue
+            earlier = candidate.get(step, {})
+            if "stale" in earlier and earlier["stale"] != current["stale"]:
+                values[index] = decode(earlier["stale"])
                 break
     return values
 
 
 def plan_faults(components, experiment, jobs, baselines):
-    observed = [{entry.name for entry in run.trace} for run in baselines]
     faults = [
         Fault(f"builtin:{name}:{kind}", name, f"{name} {description}.", fix, kind)
         for name in components for kind, description, fix in BUILT_INS
@@ -124,13 +124,13 @@ def plan_faults(components, experiment, jobs, baselines):
     for fault in faults:
         stale = stale_values(jobs, baselines, fault.step) if fault.kind == "stale" else {}
         eligible = set()
-        for index, run in enumerate(baselines):
-            if fault.step not in observed[index]:
+        for index, baseline in enumerate(baselines):
+            step_run = baseline.get(fault.step)
+            if step_run is None:
                 continue
-            step_run = run.step(fault.step)
-            if fault.kind == "empty" and step_run.output is None and step_run.error is None:
+            if fault.kind == "empty" and step_run["empty"]:
                 continue
-            if fault.kind == "input_lost" and not step_run.has_input:
+            if fault.kind == "input_lost" and not step_run["has_input"]:
                 continue
             if fault.kind == "stale" and index not in stale:
                 continue
@@ -141,16 +141,43 @@ def plan_faults(components, experiment, jobs, baselines):
             reasons = {
                 "empty": "the step already returned nothing",
                 "input_lost": "the step had no input to remove",
-                "stale": "no earlier case had a different output to reuse",
+                "stale": "no earlier case had a different checkpointable output to reuse",
             }
             reason = reasons.get(fault.kind, "the step never ran")
-            if not any(fault.step in steps for steps in observed):
+            if not any(fault.step in steps for steps in baselines):
                 reason = "the step never ran"
             skipped.append(f"Skipped {fault.cause} In {len(baselines)} healthy runs, {reason}.")
     return planned, skipped
 
 
-async def run_experiment(experiment, repeats, confirm, *, announce=print):
+def baseline_from(run):
+    steps = {}
+    for entry in run.trace:
+        if entry.name in steps:
+            continue
+        detail = {"empty": entry.output is None and entry.error is None, "has_input": entry.has_input}
+        if entry.output is not None and entry.error is None:
+            try:
+                detail["stale"] = encode(entry.output)
+            except (TypeError, RecursionError):
+                pass
+        steps[entry.name] = detail
+    return steps
+
+
+def healthy_count(experiment, repeats):
+    return len(PHASES) * repeats * len(experiment.cases)
+
+
+def planned_ceiling(experiment, repeats):
+    if not experiment.steps:
+        return None
+    return healthy_count(experiment, repeats) * (
+        1 + len(BUILT_INS) * len(experiment.steps) + len(experiment.faults)
+    )
+
+
+async def run_experiment(experiment, repeats, limit, journal, *, announce=print):
     experiment.validate()
     jobs = [
         Job(phase, repeat_index * len(experiment.cases) + case_index, case)
@@ -158,33 +185,72 @@ async def run_experiment(experiment, repeats, confirm, *, announce=print):
         for repeat_index in range(repeats)
         for case_index, case in enumerate(experiment.cases)
     ]
-    confirm("healthy", len(jobs), 0)
     rows, baselines = [], []
-    for number, job in enumerate(jobs, start=1):
-        run = await capture(experiment.agent, job.case)
-        if run.error is not None:
-            raise RunStopped(
-                f"Healthy run {number} crashed.\nInput: {render(run.input)}\nOutput: {render(run.output)}"
-            )
-        fired, evidence = await score(run, experiment.signals, healthy_number=number)
-        baselines.append(run)
-        rows.append(row(job, "healthy", run, fired, evidence))
+    saved = tuple(journal.finished)
 
-    components = list(dict.fromkeys(entry.name for run in baselines for entry in run.trace))
+    def saved_row(job, condition):
+        if len(rows) >= len(saved):
+            return None
+        record = saved[len(rows)]
+        entry = record["row"]
+        if (entry["condition"], entry["phase"], entry["repeat"]) != (condition, job.phase, job.repeat):
+            raise RunStopped("A checkpoint run is out of order.")
+        if record.get("stop"):
+            raise RunStopped(record["stop"])
+        rows.append(entry)
+        return record
+
+    for number, job in enumerate(jobs, start=1):
+        previous = saved_row(job, "healthy")
+        if previous is not None:
+            baselines.append(previous["baseline"])
+            continue
+        journal.start(limit)
+        run = await capture(experiment.agent, job.case, declared=experiment.steps, announce=announce)
+        try:
+            if run.error is not None:
+                raise RunStopped(
+                    f"Healthy run {number} crashed.\nInput: {render(run.input)}\nOutput: {render(run.output)}"
+                )
+            fired, evidence = await score(run, experiment.signals, healthy_number=number)
+        except RunStopped as error:
+            journal.finish({"row": row(job, "healthy", run, {}, {}), "stop": str(error)})
+            raise
+        baseline = baseline_from(run)
+        entry = row(job, "healthy", run, fired, evidence)
+        journal.finish({"row": entry, "baseline": baseline})
+        baselines.append(baseline)
+        rows.append(entry)
+
+    components = list(dict.fromkeys(step for baseline in baselines for step in baseline))
     planned, skipped = plan_faults(dict.fromkeys([*experiment.steps, *components]), experiment, jobs, baselines)
     for message in skipped:
         announce(message)
     if not planned:
         raise RunStopped(f"No faults fit any step in the {len(baselines)} healthy runs.")
-    confirm("with faults", len(planned) * len(jobs), len(jobs))
+    total = (1 + len(planned)) * len(jobs)
+    ceiling = planned_ceiling(experiment, repeats)
+    if ceiling is not None and total > ceiling:
+        raise RunStopped(f"Observed extra steps. The run needs {total} agent calls, above the approved {ceiling}.")
+    if len(saved) > total:
+        raise RunStopped("The checkpoint contains more runs than the experiment planned.")
+    needed = journal.attempts + total - max(len(saved), len(rows))
+    if needed > limit:
+        raise RunStopped(f"The plan needs {needed} agent runs. --max-runs allows {limit}.")
 
     for fault, eligible, stale in planned:
         if len(eligible) != len(jobs):
             announce(f"{fault.cause} Applicable to {len(eligible)}/{len(jobs)} matched healthy runs.")
         for index, job in enumerate(jobs):
-            run = await capture(experiment.agent, job.case, fault if index in eligible else None, stale.get(index))
+            if saved_row(job, fault.id) is not None:
+                continue
+            journal.start(limit)
+            run = await capture(experiment.agent, job.case, fault if index in eligible else None, stale.get(index),
+                                declared=experiment.steps, announce=announce)
             fired, evidence = await score(run, experiment.signals)
-            rows.append(row(job, fault.id, run, fired, evidence))
+            entry = row(job, fault.id, run, fired, evidence)
+            journal.finish({"row": entry})
+            rows.append(entry)
 
     return {
         "version": 1,

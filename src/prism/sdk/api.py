@@ -3,7 +3,9 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from inspect import getsource
 from math import isfinite
+from textwrap import dedent
 from typing import Callable
 
 
@@ -28,7 +30,13 @@ class Signal:
         description = self.function.__doc__ or label
         if self.step is not None:
             description = f"For the {self.step} step. {description}"
-        return {"id": self.id, "label": label, "checks": description, "cost": self.cost}
+        metadata = {"id": self.id, "label": label, "checks": description, "cost": self.cost}
+        if self.step is not None:
+            try:
+                metadata["code"] = dedent(getsource(self.function)).strip()
+            except (OSError, TypeError):
+                pass
+        return metadata
 
 
 @dataclass(frozen=True)

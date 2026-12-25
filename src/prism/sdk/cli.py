@@ -8,11 +8,16 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from prism.__main__ import main as engine_main
 from prism.advice import advise
 from prism.report import build
+from prism.show import print_advice
 
 from .api import registration
-from .runner import RunStopped, run_experiment
+from .journal import open_journal
+from .runner import RunStopped, healthy_count, planned_ceiling, run_experiment
+from .settings import configuration, discover_steps
+from .viewer import serve
 
 
 def positive_int(value):
@@ -22,11 +27,18 @@ def positive_int(value):
     return number
 
 
-def confirm_plan(label, count, completed, limit, yes):
-    total = completed + count
-    print(f"Planned agent runs {label}: {count} ({total} total, limit {limit}). Agent runs may cost money.", flush=True)
-    if total > limit:
-        raise RunStopped(f"The plan needs {total} agent runs. --max-runs allows {limit}.")
+def confirm_plan(healthy, ceiling, limit, yes, *, attempts=0, completed=0):
+    minimum = attempts + max(0, healthy - completed)
+    if ceiling is None:
+        total = "Total unknown because no steps are declared."
+        needed = minimum
+    else:
+        needed = attempts + max(0, ceiling - completed)
+        total = f"At most {needed} agent runs total."
+    print(f"{total} {healthy} healthy runs planned, {completed} runs already finished, limit {limit}. "
+          "Agent runs may cost money.", flush=True)
+    if needed > limit:
+        raise RunStopped(f"The plan needs {needed} agent runs. --max-runs allows {limit}.")
     if yes:
         return
     try:
@@ -38,7 +50,6 @@ def confirm_plan(label, count, completed, limit, yes):
 
 
 def write_results(directory, runs, advice, report):
-    directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as temporary:
         for name, data in (("runs.json", runs), ("advice.json", advice), ("report.json", report)):
             path = Path(temporary) / name
@@ -47,83 +58,68 @@ def write_results(directory, runs, advice, report):
             path.replace(directory / path.name)
 
 
-def print_advice(advice, run_count):
-    labels = {entry["id"]: entry["label"] for entry in advice["conditions"] + advice["signals"]}
-    print(f"Advice from {run_count} {advice['source']} agent runs.")
-    if not advice["mixups"]:
-        print("Your existing tests noticed or told apart every comparison in those runs.")
-        return
-    for mixup in advice["mixups"]:
-        a, b = (labels[mixup[key]] for key in ("a", "b"))
-        if mixup["kind"] == "unnoticed":
-            print(f"Your tests may miss this problem. {b}")
-        else:
-            print(f"Your tests may leave you unsure what to fix. {a} / {b}")
-        for comparison in mixup["tests"]:
-            print(f"  {labels[comparison['id']]} failed {format_counts(comparison)}")
-        fix = mixup["fix"]
-        if fix:
-            print(f"  Add {labels[fix['check']]}. It failed {format_counts(fix)}")
-            print(f"  If it fails, check {labels[fix['if_fails']]}")
-            print(f"  If it passes, check {labels[fix['if_passes']]}")
-        else:
-            print("  The checks in this run could not tell these apart on fresh cases.")
-
-
-def format_counts(comparison):
-    counts = []
-    for phase in ("select", "fresh"):
-        a, b = (comparison[side][phase] for side in ("a", "b"))
-        counts.append(f"{a[0]}/{a[1]} vs {b[0]}/{b[1]} in {phase}")
-    return ", ".join(counts) + "."
-
-
 def run_command(args):
-    configuration = args.configuration.resolve()
-    sys.path.insert(0, str(configuration.parent))
+    path = args.configuration.resolve()
+    sys.path.insert(0, str(path.parent))
     try:
         with registration() as experiment:
-            runpy.run_path(str(configuration))
+            runpy.run_path(str(path))
+        experiment.validate()
+        discover_steps(experiment)
+        settings = configuration(experiment, path, args.repeats, args.max_runs)
         print(f"Source: {experiment.source}.")
+        healthy = healthy_count(experiment, args.repeats)
+        ceiling = planned_ceiling(experiment, args.repeats)
+        if not args.resume:
+            confirm_plan(healthy, ceiling, args.max_runs, args.yes)
+            args.out.mkdir(parents=True, exist_ok=True)
 
-        def confirm(label, count, completed):
-            confirm_plan(label, count, completed, args.max_runs, args.yes)
-
-        data = asyncio.run(run_experiment(experiment, args.repeats, confirm))
-        advice = advise(data, experiment.have)
-        report = build(data)
-        write_results(args.out, data, advice, report)
+        with open_journal(args.out / "checkpoint.jsonl", settings, args.resume) as journal:
+            if args.resume:
+                confirm_plan(healthy, ceiling, args.max_runs, args.yes,
+                             attempts=journal.attempts, completed=len(journal.finished))
+            data = asyncio.run(run_experiment(experiment, args.repeats, args.max_runs, journal))
+            advice = advise(data, experiment.have)
+            report = build(data)
+            write_results(args.out, data, advice, report)
     finally:
         sys.path.pop(0)
-    print_advice(advice, len(data["runs"]))
+    print(f"Advice from {len(data['runs'])} {data['source']} agent runs.")
+    print_advice(advice, None)
     print(f"Wrote runs.json, advice.json, and report.json to {args.out}.")
+    print(f"Open the report with prism open --out {str(args.out)!r}.")
 
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] in {"check", "report", "advise"}:
-        previous = sys.argv
-        try:
-            sys.argv = [previous[0], *arguments]
-            runpy.run_module("prism", run_name="__main__")
-        finally:
-            sys.argv = previous
+        engine_main(arguments)
         return 0
 
     parser = argparse.ArgumentParser(prog="prism")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run tests against a Python agent")
     run.add_argument("configuration", type=Path, help="Python file that registers the experiment")
-    run.add_argument("--yes", action="store_true", help="skip the confirmation prompts")
+    run.add_argument("--yes", action="store_true", help="skip confirmation")
     run.add_argument("--max-runs", type=positive_int, default=100, help="maximum total agent runs (default: 100)")
     run.add_argument("--repeats", type=positive_int, default=2, help="runs per case, phase, and condition (default: 2)")
     run.add_argument("--out", type=Path, default=Path(".prism"), help="output directory (default: .prism)")
+    run.add_argument("--resume", action="store_true", help="continue a checkpoint with the original settings")
+    viewer = commands.add_parser("open", help="serve a saved report on localhost")
+    viewer.add_argument("--out", type=Path, default=Path(".prism"), help="directory containing result files")
+    viewer.add_argument("--dist", type=Path, default=Path("web/dist"), help="built web app directory")
+    viewer.add_argument("--port", type=int, default=0, help="localhost port (default: choose an available one)")
     for name in ("check", "report", "advise"):
         commands.add_parser(name, help=f"delegate to the existing Prism {name} command")
     args = parser.parse_args(arguments)
     try:
-        run_command(args)
-    except (OSError, ValueError, RuntimeError) as error:
+        if args.command == "open":
+            serve(args.dist, args.out, args.port)
+        else:
+            run_command(args)
+    except KeyboardInterrupt:
+        return 0 if args.command == "open" else 130
+    except (OSError, TypeError, ValueError, RuntimeError) as error:
         print(f"Run stopped: {error}", file=sys.stderr)
         return 1
     return 0

@@ -6,12 +6,14 @@ import pytest
 
 from prism import sdk
 from prism.report import check as check_contract
+from prism.sdk import runner
 from prism.sdk.api import Case, Fault, registration
 from prism.sdk.cli import main
 from prism.sdk.runner import capture
 
 
-QUICKSTART = Path(__file__).with_name("quickstart") / "prism_checks.py"
+QUICKSTART = Path(__file__).resolve().parents[1] / "examples" / "quickstart" / "prism_checks.py"
+SWARM = QUICKSTART.parent.parent / "swarm" / "prism_checks.py"
 
 
 def test_step_preserves_normal_execution_and_isolates_parallel_async_runs():
@@ -81,7 +83,7 @@ def placeholder(original, *args, **kwargs):
     assert any(row["output"] == "placeholder" for row in runs)
     assert all("custom:placeholder" not in row["output"] for row in runs)
     assert {row["evidence"]["echoes"] for row in runs if row["fired"]["echoes"]} == {
-        "The input changed on its way to the answer."
+        "AssertionError: The input changed on its way to the answer."
     }
     stale = [row for row in runs if row["condition"] == "builtin:lookup:stale"]
     assert len(stale) == 4
@@ -126,18 +128,19 @@ def check_answer(run):
     if error.startswith("AssertionError"):
         assert "Output: a real reply" in captured.err
     assert calls.read_text().splitlines() == ["call"]
-    assert not out.exists()
+    assert (out / "checkpoint.jsonl").is_file()
+    assert not (out / "runs.json").exists()
 
 
-def test_max_runs_blocks_healthy_or_fault_batch_before_exceeding_cap(tmp_path, capsys):
+def test_max_runs_refuses_the_declared_ceiling_before_any_agent_runs(tmp_path, capsys):
     out = tmp_path / "out"
     command = ["run", str(QUICKSTART), "--yes", "--out", str(out), "--max-runs"]
     assert main([*command, "7"]) == 1
-    assert "The plan needs 8 agent runs. --max-runs allows 7." in capsys.readouterr().err
-    assert main([*command, "8"]) == 1
+    assert "The plan needs 40 agent runs. --max-runs allows 7." in capsys.readouterr().err
+    assert main(["run", str(SWARM), "--yes", "--out", str(out), "--max-runs", "100"]) == 1
     captured = capsys.readouterr()
-    assert "Planned agent runs with faults: 32 (40 total, limit 8)" in captured.out
-    assert "The plan needs 40 agent runs. --max-runs allows 8." in captured.err
+    assert "At most 104 agent runs total" in captured.out
+    assert "The plan needs 104 agent runs. --max-runs allows 100." in captured.err
     assert not out.exists()
     assert main([*command, "40"]) == 0
     assert len(json.loads((out / "runs.json").read_text())["runs"]) == 40
@@ -181,9 +184,78 @@ def got_none(run):
     output = capsys.readouterr().out
     assert "the step already returned nothing" in output
     assert "the step had no input to remove" in output
-    assert "no earlier case had a different output to reuse" in output
+    assert "no earlier case had a different checkpointable output to reuse" in output
     data = json.loads((out / "runs.json").read_text())
     assert [item["id"] for item in data["conditions"]] == ["healthy", "builtin:empty:error"]
+
+
+def test_swarm_resumes_without_replaying_finished_work(tmp_path, monkeypatch, capsys):
+    full, resumed = (tmp_path / label for label in ("full", "resumed"))
+    command = ["run", str(SWARM), "--max-runs", "110", "--out"]
+    questions = []
+    monkeypatch.setattr("builtins.input", lambda question: questions.append(question) or "yes")
+    assert main([*command, str(full)]) == 0
+    assert len(questions) == 1
+    baseline = json.loads((full / "runs.json").read_text())
+    assert len(baseline["runs"]) == 104
+    assert any(row["evidence"].get("has_expected_facts", "").startswith("TypeError:") for row in baseline["runs"])
+    assert any("def research_found_a_fact" in item.get("code", "") for item in baseline["signals"])
+
+    original = runner.capture
+    calls = 0
+
+    async def stop_halfway(*args, **kwargs):
+        nonlocal calls
+        if calls == 52:
+            raise KeyboardInterrupt
+        calls += 1
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "capture", stop_halfway)
+    assert main([*command, str(resumed), "--yes"]) == 130
+    checkpoint = (resumed / "checkpoint.jsonl").read_text()
+    assert sum("row" in json.loads(line) for line in checkpoint.splitlines()) == 52
+
+    async def count_resume(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "capture", count_resume)
+    assert main(["run", str(SWARM), "--max-runs", "120", "--out", str(resumed), "--yes", "--resume"]) == 1
+    assert "checkpoint settings changed" in capsys.readouterr().err
+    assert calls == 52
+    assert main([*command, str(resumed), "--yes", "--resume"]) == 0
+    assert calls == 104
+    for output in ("runs.json", "advice.json", "report.json"):
+        assert (full / output).read_bytes() == (resumed / output).read_bytes()
+
+
+def test_steps_in_threads_explain_the_missing_context():
+    from concurrent.futures import ThreadPoolExecutor
+    from contextvars import copy_context
+
+    @sdk.step("thread lookup")
+    def lookup(topic):
+        return topic.upper()
+
+    messages = []
+    with ThreadPoolExecutor() as executor:
+        def missing_context(topic):
+            return executor.submit(lookup, topic).result()
+
+        def preserved_context(topic):
+            return executor.submit(copy_context().run, lookup, topic).result()
+
+        case = Case("hours", {})
+        options = {"declared": ["thread lookup"], "announce": messages.append}
+        lost = asyncio.run(capture(missing_context, case, **options))
+        observed = asyncio.run(capture(preserved_context, case, **options))
+    assert lost.output == observed.output == "HOURS"
+    assert not lost.trace
+    assert observed.step("thread lookup").output == "HOURS"
+    assert len(messages) == 1
+    assert "contextvars.copy_context().run" in messages[0]
 
 
 def test_async_custom_fault_and_sync_execution_outside_experiment():

@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import wraps
+from threading import Lock
 
 from .api import Fault, declare_step
 
@@ -38,9 +39,32 @@ class Recording:
     trace: list[Step] = field(default_factory=list)
     applied: bool = False
     closed: bool = False
+    declared: set[str] = field(default_factory=set)
+    untraced: set[str] = field(default_factory=set)
+    lock: Lock = field(default_factory=Lock, repr=False)
 
 
 active = ContextVar("prism_active_run", default=None)
+_running = {}
+_running_lock = Lock()
+
+
+def begin(recording):
+    with _running_lock:
+        _running[id(recording)] = recording
+
+
+def end(recording):
+    with _running_lock:
+        _running.pop(id(recording))
+        recording.closed = True
+
+
+def note_untraced(name):
+    with _running_lock:
+        for recording in _running.values():
+            if name in recording.declared:
+                recording.untraced.add(name)
 
 
 def snapshot(value):
@@ -72,9 +96,11 @@ def _prepare(recording, name, signature, args, kwargs):
     bound = signature.bind(*args, **kwargs)
     bound.apply_defaults()
     fault = recording.fault
-    applies = fault is not None and fault.step == name and not recording.applied
+    with recording.lock:
+        applies = fault is not None and fault.step == name and not recording.applied
+        if applies:
+            recording.applied = True
     if applies:
-        recording.applied = True
         if fault.kind == "input_lost":
             _replace_input(bound, signature)
             args, kwargs = bound.args, bound.kwargs
@@ -116,6 +142,7 @@ def step(name):
             async def async_step(*args, **kwargs):
                 recording = active.get()
                 if recording is None or recording.closed:
+                    note_untraced(name)
                     return await function(*args, **kwargs)
                 entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
                 try:
@@ -128,12 +155,14 @@ def step(name):
                 entry.output = snapshot(output)
                 return output
 
+            async_step.__prism_step__ = name
             return async_step
 
         @wraps(function)
         def sync_step(*args, **kwargs):
             recording = active.get()
             if recording is None or recording.closed:
+                note_untraced(name)
                 return function(*args, **kwargs)
             entry, fault, args, kwargs = _prepare(recording, name, signature, args, kwargs)
             try:
@@ -148,5 +177,6 @@ def step(name):
             entry.output = snapshot(output)
             return output
 
+        sync_step.__prism_step__ = name
         return sync_step
     return decorate

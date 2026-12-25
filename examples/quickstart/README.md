@@ -1,0 +1,60 @@
+# Run Prism on a Python agent
+
+From the repository root, install Prism in a clean virtual environment and run
+the included library example. The example uses an in-memory dictionary and
+needs no API key.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+prism run examples/quickstart/prism_checks.py --yes --max-runs 40
+prism check .prism/runs.json
+```
+
+Open `.prism/advice.json` to see which problems the existing tests leave you
+unsure how to fix. Open `.prism/report.json` for the run counts behind the advice.
+For the local web report, build the UI with `npm ci` and `npm run build` in
+`web/`, then run `prism open` from the repository root and open the printed URL.
+
+To try your own agent, mark its synchronous or asynchronous functions with
+`@prism.step("step name")`. Register a function that accepts one input string with
+`prism.agent(answer)`, add cases with `prism.case(input, expected={...})`, and
+register existing tests with `@prism.test`. Use `@prism.check(step="step name")`
+for extra checks you might add. Tests receive `run.input`, `run.output`,
+`run.expected`, and recorded steps such as `run.step("lookup").output`.
+Any exception in a healthy test stops the experiment. Under a fault, an
+exception counts as a failed test, and the recorded evidence shows its type
+and message.
+
+Use `source="simulated"` when registering an agent with fake model outputs.
+Omit `--yes` to review the maximum run count and confirm it before the agent
+starts. Agent runs may cost money. `--max-runs` caps the combined total,
+including both selection and fresh runs and any interrupted attempts.
+`--repeats` controls the repetitions per case in each phase.
+
+Prism saves each finished run in `.prism/checkpoint.jsonl`. After a stop, add
+`--resume` to the original command and keep the same cases, tests, faults,
+and limits. Use a new `--out` directory to start a different experiment.
+
+Prism applies a fault to the first call of its target step in a run. A missing
+input is replaced with `None` while preserving the function's argument shape.
+A stale reply uses a checkpointable Python value from an earlier healthy
+execution of a different case in the same phase. Conditions use the same case schedule even when a fault cannot
+apply to every case. The runner prints how many healthy cases each partial
+fault fits.
+
+You can register a custom fault with cause and fix text.
+
+```python
+@prism.fault(step="lookup", cause="Lookup returned an empty string.",
+           fix="Check how the lookup handles empty records.")
+def blank_lookup(original, *args, **kwargs):
+    return ""
+```
+
+The original function is available if you need to modify its inputs or result.
+Use an async fault to await an async original function.
+
+When submitting a step to a thread pool, pass it through
+`contextvars.copy_context().run` so the worker keeps the active recording.
