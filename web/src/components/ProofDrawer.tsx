@@ -6,13 +6,23 @@ import {
   getSignalMap,
   getTestMap,
 } from '../data/analysis';
-import type { ProofTarget, ReportData, RunPhase, RunRecord, RunsData } from '../data/types';
+import type {
+  ConditionSpec,
+  ProofTarget,
+  ReportData,
+  RunPhase,
+  RunRecord,
+  RunsData,
+  SignalSpec,
+} from '../data/types';
 
 interface ProofDrawerProps {
   target: ProofTarget | null;
-  report: ReportData;
+  conditions: ConditionSpec[];
+  signals: SignalSpec[];
+  report: ReportData | null;
   runs: RunsData | null;
-  runsMismatchWarning: string | null;
+  warnings: string[];
   onClose: () => void;
   onChangeTarget: (next: ProofTarget) => void;
   onRequestLoadFiles: () => void;
@@ -54,9 +64,11 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 
 export function ProofDrawer({
   target,
+  conditions,
+  signals,
   report,
   runs,
-  runsMismatchWarning,
+  warnings,
   onClose,
   onChangeTarget,
   onRequestLoadFiles,
@@ -137,9 +149,9 @@ export function ProofDrawer({
     };
   }, [isOpen, onClose]);
 
-  const conditionMap = useMemo(() => getConditionMap(report), [report]);
-  const signalMap = useMemo(() => getSignalMap(report), [report]);
-  const testMap = useMemo(() => getTestMap(report), [report]);
+  const conditionMap = useMemo(() => getConditionMap({ conditions }), [conditions]);
+  const signalMap = useMemo(() => getSignalMap({ signals }), [signals]);
+  const testMap = useMemo(() => (report ? getTestMap(report) : new Map()), [report]);
 
   const cellRuns = useMemo(() => {
     if (!target) return null;
@@ -245,10 +257,10 @@ export function ProofDrawer({
             </div>
           )}
 
-          {runsMismatchWarning && (
+          {warnings.length > 0 && (
             <div className="callout callout--shaky" role="alert">
               <span className="callout__icon" aria-hidden="true">⚠</span>
-              <div>{runsMismatchWarning}</div>
+              <div>{warnings.join(' ')}</div>
             </div>
           )}
 
@@ -321,7 +333,7 @@ export function ProofDrawer({
                     const hasEvidence =
                       rawEvidence !== undefined && rawEvidence !== null && rawEvidence !== '';
                     const hasTrace = Array.isArray(run.trace) && run.trace.length > 0;
-                    const otherFiredSignals = report.signals.filter(
+                    const otherFiredSignals = signals.filter(
                       (s) => s.id !== target.signalId && run.fired[s.id] === true
                     );
 
@@ -404,7 +416,7 @@ export function ProofDrawer({
                             Other tests in this run ({otherFiredSignals.length} also failed)
                           </summary>
                           <ul className="run-other-signals__list">
-                            {report.signals
+                            {signals
                               .filter((s) => s.id !== target.signalId)
                               .map((s) => {
                                 const didFire = run.fired[s.id] === true;

@@ -4,6 +4,7 @@ export interface SystemSpec {
   name: string;
   components: string[];
   links: [string, string][];
+  model?: string;
 }
 
 export interface ConditionSpec {
@@ -11,6 +12,8 @@ export interface ConditionSpec {
   label: string;
   component: string | null;
   what_we_did: string;
+  cause?: string;
+  fix?: string;
 }
 
 export interface SignalSpec {
@@ -21,6 +24,11 @@ export interface SignalSpec {
 }
 
 export type CountPair = [number, number];
+
+export interface PhaseCounts {
+  select: CountPair;
+  fresh: CountPair;
+}
 
 export interface PhaseEvidence {
   a: CountPair;
@@ -80,6 +88,7 @@ export interface ReportSummary {
 export interface ReportData {
   version: 1;
   source: SourceType;
+  model?: string;
   system: SystemSpec;
   conditions: ConditionSpec[];
   signals: SignalSpec[];
@@ -87,6 +96,76 @@ export interface ReportData {
   summary: ReportSummary;
   pairs: PairReport[];
   tests: TestReport[];
+}
+
+export interface MixupExampleSide {
+  input?: string | null;
+  output?: string | null;
+  failed: string[];
+}
+
+export interface MixupExample {
+  phase: RunPhase;
+  repeat: number;
+  a: MixupExampleSide;
+  b: MixupExampleSide;
+  same_tests: boolean;
+  same_output: boolean;
+}
+
+export interface MixupTestCounts {
+  id: string;
+  a: PhaseCounts;
+  b: PhaseCounts;
+}
+
+export interface MixupFix {
+  check: string;
+  if_fails: string;
+  if_passes: string;
+  a: PhaseCounts;
+  b: PhaseCounts;
+}
+
+export type MixupKind = 'mixed_up' | 'unnoticed';
+
+export interface Mixup {
+  a: string;
+  b: string;
+  kind: MixupKind;
+  example: MixupExample | null;
+  tests: MixupTestCounts[];
+  fix: MixupFix | null;
+}
+
+export interface AdviceAddItem {
+  check: string;
+  solves: [string, string][];
+}
+
+export interface AdviceProgress {
+  now: number;
+  after: number;
+  of: number;
+}
+
+export interface AdviceData {
+  version: 1;
+  source: SourceType;
+  model?: string;
+  system: SystemSpec;
+  conditions: ConditionSpec[];
+  signals: SignalSpec[];
+  settings: {
+    min_gap: number;
+    missed_weight: number;
+  };
+  have: string[];
+  add: AdviceAddItem[];
+  no_help: string[];
+  told_apart: AdviceProgress;
+  noticed: AdviceProgress;
+  mixups: Mixup[];
 }
 
 export interface TraceStep {
@@ -103,6 +182,8 @@ export interface RunRecord {
   phase: RunPhase;
   repeat: number;
   fired: Record<string, boolean>;
+  input?: string;
+  output?: string;
   evidence?: Record<string, unknown>;
   trace?: TraceStep[];
 }
@@ -110,6 +191,7 @@ export interface RunRecord {
 export interface RunsData {
   version: 1;
   source: SourceType;
+  model?: string;
   system: SystemSpec;
   conditions: ConditionSpec[];
   signals: SignalSpec[];
@@ -117,11 +199,13 @@ export interface RunsData {
 }
 
 export interface LoadedBundle {
-  report: ReportData;
+  advice: AdviceData | null;
+  report: ReportData | null;
   runs: RunsData | null;
-  reportFileName: string;
+  adviceFileName: string | null;
+  reportFileName: string | null;
   runsFileName: string | null;
-  runsMismatchWarning: string | null;
+  warnings: string[];
 }
 
 export interface ProofTarget {

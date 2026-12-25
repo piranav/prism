@@ -1,7 +1,10 @@
 import type {
+  AdviceData,
   ConditionSpec,
   CountPair,
+  Mixup,
   PairReport,
+  PhaseCounts,
   ReportData,
   RunRecord,
   RunsData,
@@ -13,16 +16,60 @@ export function canonicalPairKey(a: string, b: string): string {
   return a < b ? `${a}\0${b}` : `${b}\0${a}`;
 }
 
-export function getConditionMap(report: ReportData): Map<string, ConditionSpec> {
-  return new Map(report.conditions.map((c) => [c.id, c]));
+export function getConditionMap(
+  data: Pick<ReportData | AdviceData, 'conditions'>
+): Map<string, ConditionSpec> {
+  return new Map(data.conditions.map((c) => [c.id, c]));
 }
 
-export function getSignalMap(report: ReportData): Map<string, SignalSpec> {
-  return new Map(report.signals.map((s) => [s.id, s]));
+export function getSignalMap(
+  data: Pick<ReportData | AdviceData, 'signals'>
+): Map<string, SignalSpec> {
+  return new Map(data.signals.map((s) => [s.id, s]));
 }
 
 export function getTestMap(report: ReportData): Map<string, TestReport> {
   return new Map(report.tests.map((t) => [t.id, t]));
+}
+
+export function conditionCause(cond: ConditionSpec | undefined, fallbackId: string): string {
+  return cond?.cause || cond?.label || fallbackId;
+}
+
+export function conditionFix(cond: ConditionSpec | undefined, fallbackId: string): string {
+  return cond?.fix || cond?.label || fallbackId;
+}
+
+export function formatPlainFailed([failed, total]: CountPair): string {
+  return `failed ${failed} of ${total} ${total === 1 ? 'time' : 'times'}`;
+}
+
+export function formatPlainPassed([failed, total]: CountPair): string {
+  const passed = total - failed;
+  return `passed ${passed} of ${total} ${total === 1 ? 'time' : 'times'}`;
+}
+
+export interface FixBranchInfo {
+  conditionId: string;
+  counts: PhaseCounts;
+}
+
+export function resolveFixBranches(mixup: Mixup): {
+  onFail: FixBranchInfo;
+  onPass: FixBranchInfo;
+} | null {
+  if (!mixup.fix) return null;
+  const { if_fails, if_passes, a, b } = mixup.fix;
+  return {
+    onFail: {
+      conditionId: if_fails,
+      counts: if_fails === mixup.a ? a : b,
+    },
+    onPass: {
+      conditionId: if_passes,
+      counts: if_passes === mixup.a ? a : b,
+    },
+  };
 }
 
 export interface ResolvedPair {
