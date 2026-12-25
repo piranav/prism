@@ -1,6 +1,7 @@
-# The two files that connect everything
+# The files that connect everything
 
-`agents/` writes **runs.json** -> `src/prism/` turns it into **report.json** -> `web/` shows it.
+An agent run writes **runs.json** -> `src/prism/` turns it into **advice.json** and **report.json**
+-> `web/` shows them. `advice.json` is the first screen. `report.json` is the detail behind it.
 
 "Signal" is the general word for a test. "Condition" is healthy, or one break.
 
@@ -33,6 +34,9 @@
 - Every run lists every signal. Never guess a missing value: repeat the run.
 - `phase`: `select` runs choose the tests. `fresh` runs only check that choice.
 - `source`: `simulated` if any model output is faked, `recorded` if a real model ran.
+- Optional run fields: `input` (what the user asked) and `output` (what the user got), as plain text.
+- Optional condition fields: `cause` ("The search found nothing") and `fix` ("Fix the search").
+  Without them, screens fall back to `label`.
 - `evidence` and `trace` are optional for the engine, but `agents/` must write them.
 - `cost` is above 0 and uses one unit throughout (tokens, cents or seconds).
 
@@ -48,3 +52,20 @@ See `examples/sample_report.json`. The parts that matter:
 - `tests[]`: `decision` (`keep`, `duplicate`, `no_help`, `over_budget`), a `why`, and
   `fired` counts for every condition, which is the heatmap.
 - "Confused" is not always transitive: A~B and B~C does not prove A~C. Show pairs.
+
+## advice.json
+Made by `python -m prism advise runs.json --have <ids of tests the team already runs>`.
+See `results/advice.json` for a real one.
+- `mixups[]`: failures the team's tests can't tell apart, clearest example first.
+  - `kind`: `mixed_up`, or `unnoticed` when `a` is healthy.
+  - `example`: one real run of each, with `input`, `output` and the tests that `failed`.
+    `same_output` and `same_tests` say whether they match. Never claim a match when false.
+  - `tests[]`: counts for the tests they have, as `[times failed, runs]`.
+  - `fix`: the check to add, with `if_fails` and `if_passes` naming the failure each result
+    points to. **This only holds between `a` and `b`**, not for every possible failure.
+    `null` means no check in the file separates them. Say so plainly.
+- `add[]`: the checks to add and which mix-ups each one solves.
+- `no_help[]`: tests they have that separated nothing we tried.
+- `told_apart`, `noticed`: `now`, `after` and `of`.
+
+Only benefits confirmed on fresh runs are ever suggested.

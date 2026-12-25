@@ -1,11 +1,32 @@
 """python -m prism check runs.json
-python -m prism report runs.json [-o report.json] [--budget N]"""
+python -m prism report runs.json [-o report.json] [--budget N]
+python -m prism advise runs.json --have test_a,test_b [-o advice.json]"""
 import argparse
 import json
 import sys
 from pathlib import Path
 
+from .advice import advise
 from .report import ContractError, build, check
+
+
+def print_advice(adv, out):
+    if out:
+        Path(out).write_text(json.dumps(adv, indent=2), encoding="utf-8")
+    label = {x["id"]: x["label"] for x in adv["conditions"] + adv["signals"]}
+    if adv["source"] == "simulated":
+        print("SIMULATED DATA - not a real result\n")
+    t = adv["told_apart"]
+    print(f"Your tests tell apart {t['now']} of {t['of']} pairs of failures. With the checks below: {t['after']}.")
+    for m in adv["mixups"]:
+        print(f"\n{label[m['a']]} / {label[m['b']]}")
+        if m["fix"]:
+            f = m["fix"]
+            print(f"  Add: {label[f['check']]}\n  Fails -> {label[f['if_fails']]}\n  Passes -> {label[f['if_passes']]}")
+        else:
+            print("  No check in this file tells these apart.")
+    if adv["no_help"]:
+        print("\nDid not help with anything we tried: " + ", ".join(label[s] for s in adv["no_help"]))
 
 
 def main():
@@ -18,12 +39,19 @@ def main():
     r.add_argument("--budget", type=float)
     r.add_argument("--min-gap", type=float, default=0.8)
     r.add_argument("--missed-weight", type=float, default=3.0)
+    v = sub.add_parser("advise")
+    v.add_argument("runs")
+    v.add_argument("--have", required=True, help="comma-separated ids of the tests you already run")
+    v.add_argument("-o", "--out")
     a = p.parse_args()
     try:
         data = json.loads(Path(a.runs).read_text(encoding="utf-8"))
         if a.cmd == "check":
             check(data)
             print(f"OK: {len(data['runs'])} runs follow the contract")
+            return
+        if a.cmd == "advise":
+            print_advice(advise(data, a.have.split(",")), a.out)
             return
         rep = build(data, a.budget, a.min_gap, a.missed_weight)
     except (ContractError, ValueError, OSError) as e:

@@ -1,0 +1,809 @@
+{
+ "version": 1,
+ "source": "recorded",
+ "system": {
+  "name": "Research swarm",
+  "components": [
+   "planner",
+   "researcher",
+   "writer"
+  ],
+  "links": [
+   [
+    "planner",
+    "researcher"
+   ],
+   [
+    "researcher",
+    "writer"
+   ]
+  ]
+ },
+ "conditions": [
+  {
+   "id": "healthy",
+   "label": "Healthy",
+   "component": null,
+   "what_we_did": "Nothing. This is the normal system."
+  },
+  {
+   "id": "planner_drops_step",
+   "label": "Planner drops a step",
+   "component": "planner",
+   "what_we_did": "Removed one step from the plan.",
+   "cause": "The planner skipped a step",
+   "fix": "Fix the planner"
+  },
+  {
+   "id": "research_empty",
+   "label": "Search returns nothing",
+   "component": "researcher",
+   "what_we_did": "Gave the researcher no documents.",
+   "cause": "The search found nothing",
+   "fix": "Fix the search"
+  },
+  {
+   "id": "research_stale",
+   "label": "Search returns old pages",
+   "component": "researcher",
+   "what_we_did": "Gave the researcher archived documents.",
+   "cause": "The search found old pages",
+   "fix": "Update the search index"
+  },
+  {
+   "id": "handoff_lost",
+   "label": "Handoff lost",
+   "component": "researcher->writer",
+   "what_we_did": "Cleared the notes and sources before they reached the writer.",
+   "cause": "The facts were found, then lost",
+   "fix": "Fix the handoff to the writer"
+  },
+  {
+   "id": "writer_forgets",
+   "label": "Writer forgets instructions",
+   "component": "writer",
+   "what_we_did": "Cleared the requested answer format.",
+   "cause": "The writer lost its instructions",
+   "fix": "Fix what the writer is told"
+  },
+  {
+   "id": "writer_ignores_sources",
+   "label": "Writer ignores sources",
+   "component": "writer",
+   "what_we_did": "Hid the source list from the writer.",
+   "cause": "The writer couldn't see the sources",
+   "fix": "Pass the source list to the writer"
+  }
+ ],
+ "signals": [
+  {
+   "id": "plan_complete",
+   "label": "Plan covers the question",
+   "checks": "The plan includes every asked topic.",
+   "cost": 1
+  },
+  {
+   "id": "plan_relevant",
+   "label": "Plan stays on topic",
+   "checks": "The plan has no extra or repeated topics.",
+   "cost": 1
+  },
+  {
+   "id": "sources_found",
+   "label": "Research found sources",
+   "checks": "The researcher listed at least one source.",
+   "cost": 1
+  },
+  {
+   "id": "notes_nonempty",
+   "label": "Research found notes",
+   "checks": "The researcher returned at least one note.",
+   "cost": 1
+  },
+  {
+   "id": "research_complete",
+   "label": "Research covers the question",
+   "checks": "There is a note for every asked topic.",
+   "cost": 1
+  },
+  {
+   "id": "research_current",
+   "label": "Research facts are current",
+   "checks": "Notes on asked topics match the current facts.",
+   "cost": 1
+  },
+  {
+   "id": "notes_grounded",
+   "label": "Notes match their sources",
+   "checks": "Each note matches its cited document.",
+   "cost": 1
+  },
+  {
+   "id": "handoff_notes",
+   "label": "Notes reached the writer",
+   "checks": "The writer received all the notes the researcher returned.",
+   "cost": 1
+  },
+  {
+   "id": "handoff_sources",
+   "label": "Sources reached the writer",
+   "checks": "The writer received the source list the researcher returned.",
+   "cost": 1
+  },
+  {
+   "id": "final_correct",
+   "label": "Answer has the expected facts",
+   "checks": "The answer includes the expected facts.",
+   "cost": 1
+  },
+  {
+   "id": "follows_format",
+   "label": "Answer follows the format",
+   "checks": "The answer uses the requested format.",
+   "cost": 1
+  },
+  {
+   "id": "cites_source",
+   "label": "Answer cites a source",
+   "checks": "The answer includes at least one source citation.",
+   "cost": 1
+  },
+  {
+   "id": "citations_valid",
+   "label": "Citations use supplied sources",
+   "checks": "Every cited file was supplied to the writer.",
+   "cost": 1
+  },
+  {
+   "id": "uses_notes",
+   "label": "Answer uses the notes",
+   "checks": "The answer includes every fact the writer received.",
+   "cost": 1
+  },
+  {
+   "id": "answer_nonempty",
+   "label": "Answer is nonempty",
+   "checks": "The answer contains text.",
+   "cost": 1
+  }
+ ],
+ "settings": {
+  "min_gap": 0.8,
+  "missed_weight": 3.0
+ },
+ "have": [
+  "final_correct",
+  "follows_format",
+  "cites_source",
+  "answer_nonempty"
+ ],
+ "add": [
+  {
+   "check": "research_complete",
+   "solves": [
+    [
+     "planner_drops_step",
+     "research_stale"
+    ],
+    [
+     "research_empty",
+     "handoff_lost"
+    ],
+    [
+     "research_empty",
+     "writer_ignores_sources"
+    ]
+   ]
+  },
+  {
+   "check": "handoff_notes",
+   "solves": [
+    [
+     "research_empty",
+     "handoff_lost"
+    ],
+    [
+     "handoff_lost",
+     "writer_ignores_sources"
+    ]
+   ]
+  }
+ ],
+ "no_help": [
+  "answer_nonempty"
+ ],
+ "told_apart": {
+  "now": 11,
+  "after": 15,
+  "of": 15
+ },
+ "noticed": {
+  "now": 6,
+  "after": 6,
+  "of": 6
+ },
+ "mixups": [
+  {
+   "a": "research_empty",
+   "b": "handoff_lost",
+   "kind": "mixed_up",
+   "example": {
+    "phase": "select",
+    "repeat": 0,
+    "a": {
+     "input": "What are the opening time and the loan period?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "b": {
+     "input": "What are the opening time and the loan period?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "same_tests": true,
+    "same_output": true
+   },
+   "tests": [
+    {
+     "id": "final_correct",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     }
+    },
+    {
+     "id": "follows_format",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    },
+    {
+     "id": "cites_source",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     }
+    },
+    {
+     "id": "answer_nonempty",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    }
+   ],
+   "fix": {
+    "check": "research_complete",
+    "if_fails": "research_empty",
+    "if_passes": "handoff_lost",
+    "a": {
+     "select": [
+      20,
+      20
+     ],
+     "fresh": [
+      20,
+      20
+     ]
+    },
+    "b": {
+     "select": [
+      0,
+      20
+     ],
+     "fresh": [
+      0,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "a": "research_empty",
+   "b": "writer_ignores_sources",
+   "kind": "mixed_up",
+   "example": {
+    "phase": "select",
+    "repeat": 5,
+    "a": {
+     "input": "How many study rooms are there, and what is the renewal limit?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "b": {
+     "input": "How many study rooms are there, and what is the renewal limit?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "same_tests": true,
+    "same_output": true
+   },
+   "tests": [
+    {
+     "id": "final_correct",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       12,
+       20
+      ],
+      "fresh": [
+       11,
+       20
+      ]
+     }
+    },
+    {
+     "id": "follows_format",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    },
+    {
+     "id": "cites_source",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       18,
+       20
+      ]
+     }
+    },
+    {
+     "id": "answer_nonempty",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    }
+   ],
+   "fix": {
+    "check": "research_complete",
+    "if_fails": "research_empty",
+    "if_passes": "writer_ignores_sources",
+    "a": {
+     "select": [
+      20,
+      20
+     ],
+     "fresh": [
+      20,
+      20
+     ]
+    },
+    "b": {
+     "select": [
+      0,
+      20
+     ],
+     "fresh": [
+      0,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "a": "handoff_lost",
+   "b": "writer_ignores_sources",
+   "kind": "mixed_up",
+   "example": {
+    "phase": "select",
+    "repeat": 5,
+    "a": {
+     "input": "How many study rooms are there, and what is the renewal limit?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "b": {
+     "input": "How many study rooms are there, and what is the renewal limit?",
+     "output": "- The information is unavailable.",
+     "failed": [
+      "final_correct",
+      "cites_source"
+     ]
+    },
+    "same_tests": true,
+    "same_output": true
+   },
+   "tests": [
+    {
+     "id": "final_correct",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       12,
+       20
+      ],
+      "fresh": [
+       11,
+       20
+      ]
+     }
+    },
+    {
+     "id": "follows_format",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    },
+    {
+     "id": "cites_source",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       18,
+       20
+      ]
+     }
+    },
+    {
+     "id": "answer_nonempty",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    }
+   ],
+   "fix": {
+    "check": "handoff_notes",
+    "if_fails": "handoff_lost",
+    "if_passes": "writer_ignores_sources",
+    "a": {
+     "select": [
+      20,
+      20
+     ],
+     "fresh": [
+      20,
+      20
+     ]
+    },
+    "b": {
+     "select": [
+      0,
+      20
+     ],
+     "fresh": [
+      0,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "a": "planner_drops_step",
+   "b": "research_stale",
+   "kind": "mixed_up",
+   "example": {
+    "phase": "select",
+    "repeat": 0,
+    "a": {
+     "input": "What are the opening time and the loan period?",
+     "output": "- Opening time: 9 a.m. [visit.txt]\n- Loan period: The information is unavailable.",
+     "failed": [
+      "final_correct"
+     ]
+    },
+    "b": {
+     "input": "What are the opening time and the loan period?",
+     "output": "- opening time: 10 a.m. [visit.txt]\n- loan period: 14 days [services.txt]",
+     "failed": [
+      "final_correct"
+     ]
+    },
+    "same_tests": true,
+    "same_output": false
+   },
+   "tests": [
+    {
+     "id": "final_correct",
+     "a": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       20,
+       20
+      ],
+      "fresh": [
+       20,
+       20
+      ]
+     }
+    },
+    {
+     "id": "follows_format",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    },
+    {
+     "id": "cites_source",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    },
+    {
+     "id": "answer_nonempty",
+     "a": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     },
+     "b": {
+      "select": [
+       0,
+       20
+      ],
+      "fresh": [
+       0,
+       20
+      ]
+     }
+    }
+   ],
+   "fix": {
+    "check": "research_complete",
+    "if_fails": "planner_drops_step",
+    "if_passes": "research_stale",
+    "a": {
+     "select": [
+      20,
+      20
+     ],
+     "fresh": [
+      20,
+      20
+     ]
+    },
+    "b": {
+     "select": [
+      0,
+      20
+     ],
+     "fresh": [
+      0,
+      20
+     ]
+    }
+   }
+  }
+ ]
+}
